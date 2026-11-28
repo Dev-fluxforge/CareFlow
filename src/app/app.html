@@ -1,0 +1,151 @@
+<div class="min-h-screen flex flex-col lg:flex-row bg-slate-50 text-slate-900">
+  <!-- Mobile Top Header (compact, <= 56px) -->
+  <header class="lg:hidden flex items-center justify-between gap-4 px-4 py-3 bg-white border-b border-slate-200">
+    <a routerLink="/overview" class="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
+      CareFlow
+    </a>
+    <div class="flex items-center gap-2 shrink-0">
+      <a
+        routerLink="/what-if"
+        class="rounded-md bg-teal-800 px-3 py-1.5 text-xs font-medium text-white whitespace-nowrap shrink-0"
+      >
+        What-If
+      </a>
+      <button
+        type="button"
+        (click)="mobileMenuOpen.set(!mobileMenuOpen())"
+        [attr.aria-expanded]="mobileMenuOpen()"
+        aria-label="Toggle navigation menu"
+        class="p-2 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
+      >
+        <mat-icon class="!text-[20px] !w-[20px] !h-[20px]">{{ mobileMenuOpen() ? 'close' : 'menu' }}</mat-icon>
+      </button>
+    </div>
+  </header>
+
+  <!-- Sidebar Navigation -->
+  <aside
+    [class]="mobileMenuOpen() ? 'block lg:block w-full lg:w-64 shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-slate-200' : 'hidden lg:block w-64 shrink-0 bg-white border-r border-slate-200'"
+  >
+    <div class="lg:sticky lg:top-0 lg:h-screen flex flex-col justify-between p-4">
+      <div class="space-y-6">
+        <div class="hidden lg:flex items-center justify-between px-2 pt-1">
+          <a routerLink="/overview" class="font-display text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap">
+            CareFlow
+          </a>
+        </div>
+
+        <nav aria-label="CareFlow modules" class="space-y-1">
+          @for (item of navItems; track item.path) {
+            <a
+              [routerLink]="item.path"
+              routerLinkActive="bg-teal-50 text-teal-900 font-semibold"
+              (click)="mobileMenuOpen.set(false)"
+              class="flex items-center justify-between gap-2.5 rounded-md px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors whitespace-nowrap"
+            >
+              <span class="flex items-center gap-2.5 min-w-0">
+                <mat-icon class="!text-[17px] !w-[17px] !h-[17px] shrink-0">{{ item.icon }}</mat-icon>
+                <span class="truncate">{{ item.label }}</span>
+              </span>
+              @if (item.path === '/audit-log') {
+                <span class="font-mono text-[11px] text-slate-500">{{ audit.entries().length }}</span>
+              }
+            </a>
+          }
+        </nav>
+      </div>
+
+      <div class="hidden lg:block pt-4 border-t border-slate-100 px-2 space-y-2 text-[11px] text-slate-500 leading-relaxed">
+        <p class="font-medium text-slate-700">Human-in-the-loop rule</p>
+        <p>AI suggestions never alter operations automatically. Every approval, edit, or rejection is logged.</p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 min-w-0 flex flex-col">
+    <!-- Sticky Filter Bar (sticky on desktop md+ only to preserve mobile viewport) -->
+    <div class="md:sticky md:top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-2.5">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="flex items-center gap-1.5">
+            <label for="global-country-group" class="text-[11px] font-medium text-slate-600 whitespace-nowrap">
+              Country Group
+            </label>
+            <select
+              id="global-country-group"
+              [value]="data.countryGroup()"
+              (change)="onGroupChange($event)"
+              class="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+            >
+              <option value="ALL">All 32 Countries (212)</option>
+              <option value="GBR">United Kingdom (12)</option>
+              <option value="EU">EU Member States</option>
+              <option value="NON_EU">Non-EU Comparators</option>
+              <option value="EUR">WHO Europe (EUR)</option>
+              <option value="AMR">WHO Americas (AMR)</option>
+              <option value="WPR">WHO Western Pacific (WPR)</option>
+              <option value="AFR">WHO Africa (AFR)</option>
+            </select>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <label for="global-region-search" class="text-[11px] font-medium text-slate-600 whitespace-nowrap">
+              Region
+            </label>
+            <input
+              id="global-region-search"
+              type="search"
+              [value]="data.searchQuery()"
+              (input)="onSearchInput($event)"
+              placeholder="Search ID or name..."
+              class="w-40 sm:w-48 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400"
+            />
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <label for="global-date-range" class="text-[11px] font-medium text-slate-600 whitespace-nowrap">
+              Horizon
+            </label>
+            <select
+              id="global-date-range"
+              [value]="data.dateRange()"
+              (change)="onDateRangeChange($event)"
+              class="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+            >
+              <option value="2024">2024 Baseline</option>
+              <option value="2022-2024">2022–2024 + Q1 Fcst</option>
+              <option value="2018-2024">2018–2024 Full Panel</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="hidden sm:inline text-[11px] text-slate-500 whitespace-nowrap">
+            Focus: <span class="font-mono font-semibold text-slate-800">{{ data.selectedRegionId() }}</span>
+          </span>
+          <a
+            routerLink="/what-if"
+            class="hidden lg:inline-flex items-center gap-1.5 rounded-md bg-teal-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-900 whitespace-nowrap shrink-0"
+          >
+            <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">tune</mat-icon>
+            <span>Open What-If Copilot</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-4 sm:px-6 py-6 max-w-7xl w-full mx-auto">
+      <router-outlet />
+    </main>
+
+    <!-- Quiet Footer -->
+    <footer class="border-t border-slate-200 bg-white px-4 sm:px-6 py-4 text-[11px] text-slate-500">
+      <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+        <span>CareFlow Regional Health Authority Copilot &middot; 10Alytics Hackathon Build</span>
+        <span>All core metrics from synthetic 212-region dataset; medicines benchmarks from public NHSBSA / Greener NHS / USAID sources.</span>
+      </div>
+    </footer>
+  </div>
+</div>

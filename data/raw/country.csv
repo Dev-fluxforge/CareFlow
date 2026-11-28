@@ -1,0 +1,33 @@
+country_code,country_name,eu_member,income_group,who_region
+GBR,United Kingdom,False,High income,EUR
+DEU,Germany,True,High income,EUR
+FRA,France,True,High income,EUR
+ITA,Italy,True,High income,EUR
+ESP,Spain,True,High income,EUR
+NLD,Netherlands,True,High income,EUR
+BEL,Belgium,True,High income,EUR
+SWE,Sweden,True,High income,EUR
+DNK,Denmark,True,High income,EUR
+FIN,Finland,True,High income,EUR
+NOR,Norway,False,High income,EUR
+CHE,Switzerland,False,High income,EUR
+AUT,Austria,True,High income,EUR
+IRL,Ireland,True,High income,EUR
+PRT,Portugal,True,High income,EUR
+POL,Poland,True,High income,EUR
+CZE,Czechia,True,High income,EUR
+GRC,Greece,True,High income,EUR
+HUN,Hungary,True,High income,EUR
+ROU,Romania,True,High income,EUR
+USA,United States,False,High income,AMR
+CAN,Canada,False,High income,AMR
+AUS,Australia,False,High income,WPR
+NZL,New Zealand,False,High income,WPR
+JPN,Japan,False,High income,WPR
+KOR,South Korea,False,High income,WPR
+SGP,Singapore,False,High income,WPR
+BRA,Brazil,False,Upper middle income,AMR
+ZAF,South Africa,False,Upper middle income,AFR
+KEN,Kenya,False,Lower middle income,AFR
+NGA,Nigeria,False,Lower middle income,AFR
+GHA,Ghana,False,Lower middle income,AFR

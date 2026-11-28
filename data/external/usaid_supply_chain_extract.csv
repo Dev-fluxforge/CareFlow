@@ -1,0 +1,5 @@
+country_code,country_name,commodity_group,shipment_mode,annual_shipment_value_usd,freight_markup_pct,expiry_spoilage_risk_pct,recommended_intervention
+NGA,Nigeria,Antimalarial ACT Tablets,Air,4820000,14.2,6.8,Shift routine buffer stock from air charter to sea consolidation & 90-day demand smoothing
+KEN,Kenya,Antiretroviral Fixed-Dose Combo,Sea,6150000,5.4,3.1,Regional hub cross-docking to cut port dwell expiry
+GHA,Ghana,Pediatric Amoxicillin Suspension,Sea,1940000,8.9,4.9,Standardize pack sizes and centralize quarterly forecasting
+ZAF,South Africa,Rifampicin-Isoniazid TB Regimen,Ground,3780000,4.6,2.7,Provincial cold/dry warehouse telemetry & min-max reorder alerts

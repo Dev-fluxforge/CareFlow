@@ -1,0 +1,8 @@
+{
+  "name": "CareFlow",
+  "description": "AI copilot for regional health authorities to reduce bed-day and medicines waste, forecast capacity pressure, and log human-approved interventions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,10 @@
+bnf_chapter_code,medicine_group,clinical_area,annual_england_spend_gbp,estimated_annual_waste_gbp,annual_co2e_tonnes,over_ordering_risk,recommended_intervention
+0301,Pressurised Metered-Dose Inhalers (SABA/ICS),Respiratory,612000000,38400000,189000,High,Switch eligible patients to dry-powder inhalers (DPI) & stop duplicate PRN fills
+0601,Insulin & Injectable Diabetes Pens,Endocrine,890000000,44500000,52000,High,Align 28-day repeat dispensing quantities; audit cold-chain ward stock returns
+0407,Opioid & Chronic Pain Analgesics,Central Nervous System,540000000,32400000,31000,High,Structured medication reviews & smaller initial discharge packs (7d vs 28d)
+0208,Direct Oral Anticoagulants (DOACs),Cardiovascular,940000000,28200000,24000,Medium,Generic switch optimisation & post-discharge reconciliation
+0501,Broad-Spectrum Parenteral Antibiotics,Infections,480000000,26400000,41000,High,IV-to-oral switch at 48h and ward stock par-level capping
+0103,Proton Pump Inhibitors (Oral & IV),Gastro-intestinal,310000000,21700000,19500,Medium,Deprescribing low-value prophylaxis on medical wards
+0801,High-Cost Biologics & Monoclonal Antibodies,Immunology & Oncology,2480000000,62000000,95000,Medium,Dose-banding & batch-splitting in aseptic compounding units
+0902,IV Fluids & Parenteral Nutrition,Nutrition & Blood,395000000,19750000,28000,Medium,Right-sizing ward replenishment & expiry rotation
+1001,Topical Corticosteroids & Dressings,Musculoskeletal & Skin,420000000,26650000,16500,High,Order-to-need ward kits instead of bulk monthly packs
