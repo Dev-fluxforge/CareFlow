@@ -4,66 +4,90 @@ import sys
 
 os.makedirs("docs", exist_ok=True)
 
+
+def pick_perf_path() -> str:
+    if os.path.exists("data/raw/fact_health_performance.csv"):
+        return "data/raw/fact_health_performance.csv"
+    return "data/raw/health_performance.csv"
+
+
 CORE_CSV_FILES = [
     (
-        "data/raw/health_performance.csv",
-        "Quarterly regional hospital & capacity performance metrics (core 10Alytics dataset)",
+        pick_perf_path(),
+        "Quarterly regional hospital & capacity performance metrics (official 10Alytics synthetic dataset)",
         {
-            "region_id": ["region_id", "region_code"],
+            "perf_id": ["perf_id"],
+            "system_id": ["system_id"],
+            "country_id": ["country_id"],
             "date_id": ["date_id", "period_id", "quarter_id"],
-            "avg_length_of_stay_days": ["avg_length_of_stay_days", "average_length_of_stay_days", "alos_days", "avg_los_days"],
-            "readmission_30d_pct": ["readmission_30d_pct", "readmission_rate_30d_pct", "readmissions_30d_pct"],
+            "beds_per_1000": ["beds_per_1000"],
             "icu_occupancy_pct": ["icu_occupancy_pct", "icu_bed_occupancy_pct"],
-            "ed_4hr_performance_pct": ["ed_4hr_performance_pct", "ed_4h_performance_pct", "emergency_4hr_pct"],
-            "elective_wait_list": ["elective_wait_list", "elective_waiting_list", "elective_waits"],
-            "inpatient_admissions": ["inpatient_admissions", "admissions"],
+            "ed_4hr_pct": ["ed_4hr_pct", "ed_4hr_performance_pct", "ed_4h_performance_pct"],
+            "elective_wait_weeks": ["elective_wait_weeks"],
+            "excess_mortality_per_100k": ["excess_mortality_per_100k"],
+            "mortality_per_1000": ["mortality_per_1000"],
+            "readmission_30d_pct": ["readmission_30d_pct", "readmission_rate_30d_pct"],
+            "avg_length_of_stay_days": ["avg_length_of_stay_days", "average_length_of_stay_days", "alos_days"],
+            "health_spend_per_capita_usd": ["health_spend_per_capita_usd"],
         },
     ),
     (
         "data/raw/workforce.csv",
-        "Annual regional clinical workforce vacancy and burnout indicators (core 10Alytics dataset)",
+        "Annual regional clinical workforce vacancy and burnout indicators (official 10Alytics synthetic dataset)",
         {
-            "region_id": ["region_id", "region_code"],
-            "year": ["year", "calendar_year"],
-            "clinical_posts_fte": ["clinical_posts_fte", "clinical_fte", "funded_posts_fte"],
+            "workforce_id": ["workforce_id"],
+            "system_id": ["system_id"],
+            "country_id": ["country_id"],
+            "date_id": ["date_id"],
+            "survey_year": ["survey_year", "year"],
+            "doctors_per_1000": ["doctors_per_1000"],
+            "nurses_per_1000": ["nurses_per_1000"],
             "vacancy_rate_pct": ["vacancy_rate_pct", "clinical_vacancy_rate_pct"],
-            "burnout_index_10": ["burnout_index_10", "burnout_index", "burnout_score"],
-            "sickness_absence_pct": ["sickness_absence_pct", "sickness_rate_pct"],
-            "weekly_overtime_hours": ["weekly_overtime_hours", "overtime_hours_weekly"],
+            "burnout_index": ["burnout_index"],
+            "international_recruit_pct": ["international_recruit_pct"],
         },
     ),
     (
         "data/raw/health_system.csv",
-        "Regional health authority topology, population, and bed/hospital counts (core 10Alytics dataset)",
+        "Regional health system topology, population, and hospital counts (official 10Alytics synthetic dataset)",
         {
-            "region_id": ["region_id", "region_code"],
-            "country_code": ["country_code", "country_iso", "iso3"],
-            "region_name": ["region_name", "name"],
-            "population": ["population", "pop"],
-            "hospitals": ["hospitals", "hospital_count"],
-            "total_beds": ["total_beds", "beds_total", "acute_beds"],
+            "system_id": ["system_id"],
+            "country_id": ["country_id"],
+            "system_code": ["system_code"],
+            "system_name": ["system_name"],
+            "area_type": ["area_type"],
+            "population_thousands": ["population_thousands"],
+            "hospitals_count": ["hospitals_count", "hospitals"],
         },
     ),
     (
         "data/raw/country.csv",
-        "Country metadata and policy groupings (EU, income group, WHO region)",
+        "Country metadata and policy groupings (EU, OECD, income group, WHO region)",
         {
-            "country_code": ["country_code", "country_iso", "iso3"],
-            "country_name": ["country_name", "country", "name"],
-            "eu_member": ["eu_member", "is_eu_member", "eu"],
-            "income_group": ["income_group", "world_bank_income_group"],
+            "country_id": ["country_id"],
+            "iso3": ["iso3", "country_code"],
+            "country_name": ["country_name"],
             "who_region": ["who_region"],
+            "income_group": ["income_group"],
+            "is_oecd_member": ["is_oecd_member"],
+            "is_eu_member": ["is_eu_member", "eu_member"],
+            "healthcare_model": ["healthcare_model"],
+            "population_millions": ["population_millions"],
         },
     ),
     (
         "data/raw/date.csv",
-        "Quarterly calendar and pandemic phase classification",
+        "Quarterly calendar, UK fiscal year, and pandemic phase classification",
         {
-            "date_id": ["date_id", "period_id", "quarter_id"],
-            "year": ["year", "calendar_year"],
-            "quarter": ["quarter", "qtr"],
-            "period_label": ["period_label", "label"],
-            "pandemic_phase": ["pandemic_phase", "phase"],
+            "date_id": ["date_id"],
+            "quarter_start_date": ["quarter_start_date"],
+            "quarter_end_date": ["quarter_end_date"],
+            "year": ["year"],
+            "quarter": ["quarter"],
+            "year_quarter": ["year_quarter"],
+            "uk_fiscal_year": ["uk_fiscal_year"],
+            "pandemic_phase": ["pandemic_phase"],
+            "is_acute_pandemic": ["is_acute_pandemic"],
         },
     ),
 ]
@@ -105,7 +129,7 @@ def infer_type(values):
     non_empty = [v for v in values if v != "" and v is not None]
     if not non_empty:
         return "string"
-    if all(v.strip() in ("True", "False", "true", "false", "1", "0") for v in non_empty) and any(
+    if all(v.strip().lower() in ("true", "false", "1", "0") for v in non_empty) and any(
         v.strip().lower() in ("true", "false") for v in non_empty
     ):
         return "boolean"
@@ -128,7 +152,7 @@ lines = [
     "",
     "Auto-generated by `pipeline/inspect_data.py` directly from `/data/raw/*.csv` and `/data/external/*.csv`.",
     "",
-    "Replace the CSVs in `/data/raw/` and re-run `python3 pipeline/inspect_data.py && python3 pipeline/build_data.py` to refresh schemas and downstream JSON assets.",
+    "The core 10Alytics dataset in `/data/raw/` is synthetic and must not be cited as real-world evidence.",
     "",
 ]
 
@@ -174,34 +198,6 @@ for path, desc, expected_spec in CORE_CSV_FILES:
             if uniq > 3:
                 sample += " ..."
         lines.append(f"| `{col}` | `{dtype}` | {nulls} | {uniq:,} | {sample} |")
-
-    norm_cols = {normalize_col(c): c for c in cols}
-    keys = []
-    if "region_id" in resolved and "date_id" in resolved:
-        keys.append(f"Composite PK: `({resolved['region_id']}, {resolved['date_id']})`")
-    elif "region_id" in resolved and "year" in resolved:
-        keys.append(f"Composite PK: `({resolved['region_id']}, {resolved['year']})`")
-    elif "region_id" in resolved:
-        cc_col = resolved.get("country_code", "country_code")
-        keys.append(f"PK: `{resolved['region_id']}` (FK `{cc_col}` -> `country.csv`)")
-    elif "country_code" in resolved:
-        keys.append(f"PK: `{resolved['country_code']}`")
-    elif "date_id" in resolved:
-        keys.append(f"PK: `{resolved['date_id']}`")
-    if keys:
-        lines.append("")
-        lines.append(f"- **Keys**: {'; '.join(keys)}")
-
-    date_col = resolved.get("date_id") or norm_cols.get("date_id")
-    year_col = resolved.get("year") or norm_cols.get("year")
-    if date_col and rows:
-        dvals = sorted(set(str(r[date_col]).strip() for r in rows if r.get(date_col)))
-        if dvals:
-            lines.append(f"- **Date range**: `{dvals[0]}` to `{dvals[-1]}` ({len(dvals)} periods)")
-    elif year_col and rows:
-        yvals = sorted(set(int(float(r[year_col])) for r in rows if r.get(year_col)))
-        if yvals:
-            lines.append(f"- **Year range**: `{yvals[0]}` to `{yvals[-1]}` ({len(yvals)} years)")
 
     lines.append("")
     print(f"[INSPECT] {path}: {n_rows} rows, {len(cols)} cols -> {cols}")

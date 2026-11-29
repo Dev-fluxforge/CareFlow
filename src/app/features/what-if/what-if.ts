@@ -6,6 +6,7 @@ import {
   computed,
   effect,
   inject,
+  isDevMode,
   PLATFORM_ID,
   signal,
 } from '@angular/core';
@@ -49,7 +50,7 @@ interface ExplainResponse {
             What-If Copilot &amp; Decision Approval
           </h1>
           <p class="mt-1 text-sm text-slate-600 max-w-3xl">
-            Configure operational levers per region, review the plain-English AI briefing, and approve, edit, or reject the proposed intervention into the audit log.
+            Configure operational levers and capacity assumptions per region, review the plain-English AI briefing, and approve, edit, or reject the proposed intervention into the audit log.
           </p>
         </div>
         <div class="flex items-center gap-3 shrink-0">
@@ -77,23 +78,23 @@ interface ExplainResponse {
           mode="empty"
           title="No region selected"
           message="Select a region to run What-If simulation."
-          (action)="resetToSeededGbrR09()"
+          (action)="resetToSeededBaseline()"
         />
       } @else {
         @let reg = activeRegion()!;
         @let res = impactResult()!;
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <!-- Left: Simulation Levers Form -->
+          <!-- Left: Simulation Levers & Explicit Assumptions Form -->
           <section class="lg:col-span-5 rounded-lg border border-slate-200 bg-white p-5 space-y-5">
             <div class="flex items-center justify-between gap-2">
-              <h2 class="text-base font-semibold text-slate-900">Scenario Levers</h2>
+              <h2 class="text-base font-semibold text-slate-900">Scenario Levers &amp; Assumptions</h2>
               <button
                 type="button"
-                (click)="resetToSeededGbrR09()"
+                (click)="resetToSeededBaseline()"
                 class="text-xs font-medium text-teal-800 hover:text-teal-950 underline underline-offset-2 whitespace-nowrap cursor-pointer"
               >
-                Reset GBR-R09 Demo
+                Reset UK Seeded Baseline
               </button>
             </div>
 
@@ -110,12 +111,12 @@ interface ExplainResponse {
                 >
                   @for (r of regionOptions(); track r.region_id) {
                     <option [value]="r.region_id" [selected]="r.region_id === reg.region_id">
-                      {{ r.region_id }} — {{ r.region_name }} ({{ r.alos_days | number: '1.1-1' }}d ALOS)
+                      {{ r.region_id }} — {{ r.region_name }} ({{ r.alos_days | number: '1.2-2' }}d ALOS)
                     </option>
                   }
                 </select>
                 <p class="mt-1 text-[11px] text-slate-500">
-                  Baseline ALOS: {{ reg.alos_days | number: '1.2-2' }}d &middot; Domestic best peer ({{ reg.peer_best_id }}): {{ reg.peer_best_alos_days | number: '1.2-2' }}d
+                  Baseline ALOS: {{ reg.alos_days | number: '1.2-2' }}d &middot; Domestic best peer ({{ reg.peer_best_id }}): {{ reg.peer_best_alos_days | number: '1.2-2' }}d &middot; Est. {{ res.estimatedAnnualAdmissions | number }} discharges/yr
                 </p>
               </div>
 
@@ -134,8 +135,8 @@ interface ExplainResponse {
                   class="w-full accent-teal-800 cursor-pointer"
                 />
                 <div class="flex justify-between text-[11px] text-slate-400 font-mono">
-                  <span>Peer {{ reg.peer_best_alos_days | number: '1.1-1' }}d</span>
-                  <span>Current {{ reg.alos_days | number: '1.1-1' }}d</span>
+                  <span>Peer {{ reg.peer_best_alos_days | number: '1.2-2' }}d</span>
+                  <span>Current {{ reg.alos_days | number: '1.2-2' }}d</span>
                 </div>
               </div>
 
@@ -163,7 +164,7 @@ interface ExplainResponse {
               <div>
                 <div class="flex items-center justify-between text-xs mb-1">
                   <label for="readm-cut" class="font-semibold text-slate-700">30-Day Readmission Cut (pp)</label>
-                  <span class="font-mono font-semibold text-teal-900">-{{ leverValues().readmissionCutPctPoints | number: '1.1-1' }} pp</span>
+                  <span class="font-mono font-semibold text-teal-900">{{ leverValues().readmissionCutPctPoints > 0 ? '-' + (leverValues().readmissionCutPctPoints | number: '1.1-1') : '0.0' }} pp</span>
                 </div>
                 <input
                   id="readm-cut"
@@ -174,6 +175,45 @@ interface ExplainResponse {
                   step="0.1"
                   class="w-full accent-teal-800 cursor-pointer"
                 />
+              </div>
+
+              <!-- Visible, user-adjustable capacity assumptions (no hidden constants) -->
+              <div class="rounded-md border border-slate-200 bg-slate-50/70 p-3 space-y-3">
+                <div class="text-[11px] font-semibold text-slate-700">
+                  Explicit Capacity Assumptions (Adjustable)
+                </div>
+
+                <div>
+                  <div class="flex items-center justify-between text-xs mb-1">
+                    <label for="assumed-occupancy" class="font-medium text-slate-700">Assumed Acute Bed Occupancy</label>
+                    <span class="font-mono font-semibold text-slate-900">{{ leverValues().assumedBedOccupancyPct }}%</span>
+                  </div>
+                  <input
+                    id="assumed-occupancy"
+                    type="range"
+                    formControlName="assumedBedOccupancyPct"
+                    min="65"
+                    max="95"
+                    step="1"
+                    class="w-full accent-teal-800 cursor-pointer"
+                  />
+                </div>
+
+                <div>
+                  <div class="flex items-center justify-between text-xs mb-1">
+                    <label for="turnover-capture" class="font-medium text-slate-700">Bed-Turnover Capture Rate</label>
+                    <span class="font-mono font-semibold text-slate-900">{{ leverValues().turnoverCapturePct }}%</span>
+                  </div>
+                  <input
+                    id="turnover-capture"
+                    type="range"
+                    formControlName="turnoverCapturePct"
+                    min="20"
+                    max="100"
+                    step="5"
+                    class="w-full accent-teal-800 cursor-pointer"
+                  />
+                </div>
               </div>
 
               <div class="pt-3 border-t border-slate-100 space-y-3">
@@ -213,22 +253,22 @@ interface ExplainResponse {
           <section class="lg:col-span-7 space-y-5">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <app-kpi-card
-                label="Additional Patients Treated"
+                label="Additional Patients Treated (Illustrative)"
                 [value]="'+' + (res.patientsGained | number)"
-                [context]="'+' + (res.patientsGainedPct | number: '1.1-1') + '% annual inpatient capacity gain at 40.5% turnover capture.'"
-                [period]="res.regionId + ' Annual Impact'"
-                source="synthetic"
-                formula="round((AlosBedDaysSaved / TargetALOS) * 0.405)"
-                inputs="Baseline admissions, ALOS reduction, target ALOS"
+                [context]="'Illustrative estimate: +' + (res.patientsGainedPct | number: '1.1-1') + '% capacity gain at ' + res.assumedBedOccupancyPct + '% occupancy and ' + res.turnoverCapturePct + '% capture.'"
+                [period]="res.regionId + ' Illustrative Impact'"
+                source="illustrative"
+                [formula]="'EstDischarges = (' + reg.total_beds + ' beds * ' + res.assumedBedOccupancyPct + '% * 365) / ' + res.baselineAlosDays + '; Patients = (BedDaysSaved / TargetALOS) * ' + res.turnoverCapturePct + '%'"
+                inputs="beds_per_1000, population_thousands, user-adjustable occupancy & capture rates"
               />
               <app-kpi-card
-                label="Bed-Days Saved"
+                label="Estimated Bed-Days Saved"
                 [value]="(res.totalBedDaysSaved | number) ?? '0'"
                 [context]="(res.alosBedDaysSaved | number) + ' from shorter stays + ' + (res.readmissionBedDaysSaved | number) + ' from avoided readmissions.'"
                 [period]="res.regionId + ' Annual Impact'"
-                source="synthetic"
-                formula="(Admissions * ALOS_delta) + (Admissions * ReadmCut% * 5.2d)"
-                inputs="2024 annual admissions and stay/readmission levers"
+                source="derived"
+                formula="(EstDischarges * ALOS_delta) + (EstDischarges * ReadmCut% * 5.2d)"
+                inputs="Derived annual discharges at selected bed occupancy and stay/readmission levers"
               />
               <app-kpi-card
                 label="Total Pounds Saved"
@@ -288,7 +328,7 @@ interface ExplainResponse {
             </div>
 
             <app-association-caveat
-              detail="What-If estimates model operational capacity and procurement arithmetic; real clinical rollout requires local ward and pharmacy sign-off."
+              detail="What-If estimates model capacity from beds_per_1000 and user-adjustable occupancy/capture assumptions; real clinical rollout requires local ward and pharmacy sign-off."
             />
 
             <!-- Human-in-the-loop Governance Action Bar -->
@@ -355,20 +395,21 @@ export class WhatIf {
   private readonly platformId = inject(PLATFORM_ID);
 
   readonly leverForm = new FormGroup({
-    targetAlosDays: new FormControl<number>(6.3, {nonNullable: true}),
+    targetAlosDays: new FormControl<number>(6.8, {nonNullable: true}),
     medicinesWasteCutPct: new FormControl<number>(10, {nonNullable: true}),
     readmissionCutPctPoints: new FormControl<number>(0, {nonNullable: true}),
+    assumedBedOccupancyPct: new FormControl<number>(85, {nonNullable: true}),
+    turnoverCapturePct: new FormControl<number>(50, {nonNullable: true}),
     reviewer: new FormControl<string>('Operations Director (Board)', {nonNullable: true}),
-    rationale: new FormControl<string>(
-      'Initial GBR-R09 pilot: cut stay to 6.3 days via morning discharge huddles and reduce repeat medicine waste by 10%.',
-      {nonNullable: true},
-    ),
+    rationale: new FormControl<string>('', {nonNullable: true}),
   });
 
   readonly leverValues = signal({
-    targetAlosDays: 6.3,
+    targetAlosDays: 6.8,
     medicinesWasteCutPct: 10,
     readmissionCutPctPoints: 0,
+    assumedBedOccupancyPct: 85,
+    turnoverCapturePct: 50,
   });
 
   readonly explaining = signal(false);
@@ -402,27 +443,32 @@ export class WhatIf {
   constructor() {
     this.leverForm.valueChanges.subscribe((val) => {
       this.leverValues.set({
-        targetAlosDays: Number(val.targetAlosDays ?? 6.3),
+        targetAlosDays: Number(val.targetAlosDays ?? 6.8),
         medicinesWasteCutPct: Number(val.medicinesWasteCutPct ?? 10),
         readmissionCutPctPoints: Number(val.readmissionCutPctPoints ?? 0),
+        assumedBedOccupancyPct: Number(val.assumedBedOccupancyPct ?? 85),
+        turnoverCapturePct: Number(val.turnoverCapturePct ?? 50),
       });
     });
 
     effect(() => {
       const reg = this.activeRegion();
-      if (!reg) return;
+      const seed = this.data.overview()?.headline.seeded_what_if;
+      if (!reg || !seed) return;
       if (this.initializedForRegion !== reg.region_id) {
         this.initializedForRegion = reg.region_id;
-        // Seed GBR-R09 exact demo values (6.3d stay, 10% medicines waste cut)
-        const targetAlos =
-          reg.region_id === 'GBR-R09'
-            ? 6.3
-            : Number(Math.max(reg.peer_best_alos_days, reg.alos_days - 0.6).toFixed(1));
+        const isSeededRegion = reg.region_id === seed.region_id;
+        const targetAlos = isSeededRegion
+          ? seed.target_alos_days
+          : Number(Math.max(reg.peer_best_alos_days, (reg.alos_days + reg.peer_best_alos_days) / 2).toFixed(1));
         this.leverForm.patchValue(
           {
             targetAlosDays: targetAlos,
-            medicinesWasteCutPct: 10,
-            readmissionCutPctPoints: 0,
+            medicinesWasteCutPct: seed.medicines_waste_cut_pct,
+            readmissionCutPctPoints: seed.readmission_cut_pp,
+            assumedBedOccupancyPct: seed.assumed_bed_occupancy_pct,
+            turnoverCapturePct: seed.turnover_capture_pct,
+            rationale: `${reg.region_id} midpoint pilot toward ${reg.peer_best_id} (${targetAlos.toFixed(1)}d stay) with ${seed.medicines_waste_cut_pct}% medicines waste cut.`,
           },
           {emitEvent: true},
         );
@@ -439,16 +485,18 @@ export class WhatIf {
     this.lastRecordedId.set(null);
   }
 
-  resetToSeededGbrR09(): void {
-    this.data.selectedRegionId.set('GBR-R09');
-    const reg = this.data.overview()?.regions.find((r) => r.region_id === 'GBR-R09') ?? this.activeRegion();
-    const baselineAlos = reg ? reg.alos_days.toFixed(1) : 'baseline';
-    this.initializedForRegion = reg?.region_id ?? 'GBR-R09';
+  resetToSeededBaseline(): void {
+    const seed = this.data.overview()?.headline.seeded_what_if;
+    if (!seed) return;
+    this.data.selectedRegionId.set(seed.region_id);
+    this.initializedForRegion = seed.region_id;
     this.leverForm.patchValue({
-      targetAlosDays: 6.3,
-      medicinesWasteCutPct: 10,
-      readmissionCutPctPoints: 0,
-      rationale: `Seeded demo scenario: ${this.initializedForRegion} cuts stays from ${baselineAlos}d to 6.3d and cuts medicines waste by 10%.`,
+      targetAlosDays: seed.target_alos_days,
+      medicinesWasteCutPct: seed.medicines_waste_cut_pct,
+      readmissionCutPctPoints: seed.readmission_cut_pp,
+      assumedBedOccupancyPct: seed.assumed_bed_occupancy_pct,
+      turnoverCapturePct: seed.turnover_capture_pct,
+      rationale: `Seeded baseline (${seed.region_id}): cut stays from ${seed.baseline_alos_days.toFixed(2)}d to ${seed.target_alos_days.toFixed(1)}d toward peer ${seed.peer_best_id} with ${seed.medicines_waste_cut_pct}% medicines waste cut.`,
     });
     void this.requestAiBrief();
   }
@@ -469,6 +517,8 @@ export class WhatIf {
           targetAlosDays: res.targetAlosDays,
           medicinesWasteCutPct: this.leverValues().medicinesWasteCutPct,
           readmissionCutPctPoints: this.leverValues().readmissionCutPctPoints,
+          assumedBedOccupancyPct: res.assumedBedOccupancyPct,
+          turnoverCapturePct: res.turnoverCapturePct,
           patientsGained: res.patientsGained,
           patientsGainedPct: res.patientsGainedPct,
           totalBedDaysSaved: res.totalBedDaysSaved,
@@ -477,12 +527,18 @@ export class WhatIf {
           peerBestId: reg.peer_best_id,
         }),
       );
+      if (isDevMode()) {
+        console.log('[What-If /api/explain] mode:', reply.mode, 'model:', reply.model);
+      }
       this.explanationText.set(reply.explanation);
       this.explanationMode.set(reply.mode);
     } catch {
       this.explanationMode.set('template-fallback');
+      if (isDevMode()) {
+        console.log('[What-If /api/explain] mode: template-fallback (network error)');
+      }
       this.explanationText.set(
-        `Reducing length of stay in ${reg.region_name} (${reg.region_id}) from ${reg.alos_days}d to ${res.targetAlosDays}d saves ${res.totalBedDaysSaved.toLocaleString('en-GB')} bed-days, enables +${res.patientsGained.toLocaleString('en-GB')} additional patients (+${res.patientsGainedPct}%), saves £${res.totalPoundsSavedGbp.toLocaleString('en-GB')}, and avoids ${res.totalCo2eAvoidedTonnes.toLocaleString('en-GB')} t CO2e/yr. Manager approval is required.`,
+        `Reducing length of stay in ${reg.region_name} (${reg.region_id}) from ${reg.alos_days}d to ${res.targetAlosDays}d saves ${res.totalBedDaysSaved.toLocaleString('en-GB')} estimated bed-days, enables an illustrative +${res.patientsGained.toLocaleString('en-GB')} additional patients (+${res.patientsGainedPct}%), saves £${res.totalPoundsSavedGbp.toLocaleString('en-GB')}, and avoids ${res.totalCo2eAvoidedTonnes.toLocaleString('en-GB')} t CO2e/yr. Manager approval is required.`,
       );
     } finally {
       this.explaining.set(false);
@@ -503,11 +559,11 @@ export class WhatIf {
       regionId: reg.region_id,
       regionName: reg.region_name,
       decision,
-      beforeSummary: `ALOS ${reg.alos_days.toFixed(2)}d · Readm ${reg.readmission_30d_pct.toFixed(1)}% · Baseline waste ${medWastePct}%`,
+      beforeSummary: `ALOS ${reg.alos_days.toFixed(2)}d · Readm ${reg.readmission_30d_pct.toFixed(1)}% · Med waste ${medWastePct}%`,
       afterSummary:
         decision === 'Rejected'
           ? 'No change applied (proposal rejected)'
-          : `Target ALOS ${res.targetAlosDays.toFixed(2)}d · Readm -${raw.readmissionCutPctPoints.toFixed(1)}pp · Med waste cut ${raw.medicinesWasteCutPct}%`,
+          : `Target ALOS ${res.targetAlosDays.toFixed(2)}d · Readm -${raw.readmissionCutPctPoints.toFixed(1)}pp · Med waste cut ${raw.medicinesWasteCutPct}% (Occ ${res.assumedBedOccupancyPct}%, Cap ${res.turnoverCapturePct}%)`,
       patientsGained: decision === 'Rejected' ? 0 : res.patientsGained,
       bedDaysSaved: decision === 'Rejected' ? 0 : res.totalBedDaysSaved,
       poundsSavedGbp: decision === 'Rejected' ? 0 : res.totalPoundsSavedGbp,

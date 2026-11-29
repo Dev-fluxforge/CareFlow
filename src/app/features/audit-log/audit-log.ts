@@ -1,6 +1,6 @@
 import {DatePipe, DecimalPipe} from '@angular/common';
 import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
-import {RouterLink} from '@angular/router';
+import {Router, RouterLink} from '@angular/router';
 import {AuditLogStore} from '../../core/audit';
 import {AuditDecision} from '../../core/models';
 import {AppIcon} from '../../shared/icon';
@@ -32,8 +32,9 @@ import {StatePanel} from '../../shared/state-panel';
           </a>
           <button
             type="button"
+            [disabled]="audit.entries().length === 0"
             (click)="audit.exportCsv()"
-            class="inline-flex items-center gap-1.5 rounded-md bg-teal-800 px-3.5 py-2 text-xs font-medium text-white hover:bg-teal-900 whitespace-nowrap cursor-pointer"
+            class="inline-flex items-center gap-1.5 rounded-md bg-teal-800 px-3.5 py-2 text-xs font-medium text-white hover:bg-teal-900 disabled:opacity-40 whitespace-nowrap cursor-pointer"
           >
             <app-icon name="download" iconClass="w-[15px] h-[15px]" />
             <span>Export CSV</span>
@@ -54,7 +55,15 @@ import {StatePanel} from '../../shared/state-panel';
         }
       </div>
 
-      @if (filteredEntries().length === 0) {
+      @if (audit.entries().length === 0) {
+        <app-state-panel
+          mode="empty"
+          title="No manager decisions recorded yet"
+          message="Proposals never take effect automatically. Review a region in What-If Copilot and click Approve, Edit & Approve, or Reject to record an auditable entry."
+          actionLabel="Open What-If Copilot"
+          (action)="goWhatIf()"
+        />
+      } @else if (filteredEntries().length === 0) {
         <app-state-panel
           mode="empty"
           title="No audit records match this filter"
@@ -72,7 +81,7 @@ import {StatePanel} from '../../shared/state-panel';
                   <th class="py-2.5 px-3 min-w-[150px]">Reviewer &amp; Decision</th>
                   <th class="py-2.5 px-3 min-w-[160px]">Region</th>
                   <th class="py-2.5 px-3 min-w-[260px]">Before &rarr; After</th>
-                  <th class="py-2.5 px-3 text-right whitespace-nowrap">Patients</th>
+                  <th class="py-2.5 px-3 text-right whitespace-nowrap">Patients (Illust.)</th>
                   <th class="py-2.5 px-3 text-right whitespace-nowrap">£ Saved</th>
                   <th class="py-2.5 px-4 text-right whitespace-nowrap">CO2e (t)</th>
                 </tr>
@@ -123,6 +132,7 @@ import {StatePanel} from '../../shared/state-panel';
   `,
 })
 export class AuditLog {
+  private readonly router = inject(Router);
   readonly audit = inject(AuditLogStore);
   readonly filterOptions: ('All' | AuditDecision)[] = [
     'All',
@@ -138,4 +148,8 @@ export class AuditLog {
     if (f === 'All') return list;
     return list.filter((e) => e.decision === f);
   });
+
+  goWhatIf(): void {
+    void this.router.navigate(['/what-if']);
+  }
 }

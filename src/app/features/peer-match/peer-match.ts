@@ -28,7 +28,7 @@ import {StatePanel} from '../../shared/state-panel';
           <app-calc-popover
             title="Peer Selection Score"
             formula="min(ALOS_days + 0.15 * Readmission_30d_pct) within same country"
-            inputs="2024 weighted avg_length_of_stay_days and readmission_30d_pct across domestic regions"
+            inputs="2024 simple mean avg_length_of_stay_days and readmission_30d_pct across domestic systems"
           />
         </div>
       </div>
@@ -37,7 +37,7 @@ import {StatePanel} from '../../shared/state-panel';
       <section class="rounded-lg border border-slate-200 bg-white p-4 flex flex-wrap items-center justify-between gap-4">
         <div class="flex flex-wrap items-center gap-3">
           <label for="peer-region-select" class="text-xs font-semibold text-slate-700">
-            Struggling / Focus Region:
+            Focus Region:
           </label>
           <select
             id="peer-region-select"
@@ -53,24 +53,17 @@ import {StatePanel} from '../../shared/state-panel';
           </select>
         </div>
 
-        <div class="flex items-center gap-2">
-          @if (data.overview()?.headline; as h) {
+        @if (data.overview()?.headline; as h) {
+          <div class="flex items-center gap-2">
             <button
               type="button"
               (click)="data.selectedRegionId.set(h.uk_worst_region_id)"
               class="rounded-md border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
             >
-              Load Example: {{ h.uk_worst_region_id }} vs {{ h.uk_best_region_id }}
+              Load Highest-Waste UK Pair: {{ h.uk_worst_region_id }} vs {{ h.uk_best_region_id }}
             </button>
-          }
-          <button
-            type="button"
-            (click)="data.selectedRegionId.set('GBR-R09')"
-            class="rounded-md border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
-          >
-            Load GBR-R09
-          </button>
-        </div>
+          </div>
+        }
       </section>
 
       <app-association-caveat
@@ -90,7 +83,7 @@ import {StatePanel} from '../../shared/state-panel';
           mode="empty"
           title="No peer comparison available"
           message="Select a region from the dropdown above."
-          (action)="data.selectedRegionId.set('GBR-R11')"
+          (action)="selectDefaultUkWorst()"
         />
       } @else {
         @let m = match()!;
@@ -123,6 +116,10 @@ import {StatePanel} from '../../shared/state-panel';
                 <div class="py-2 flex justify-between">
                   <dt class="text-slate-600">ED 4-Hour Performance</dt>
                   <dd class="font-mono font-semibold text-slate-900">{{ m.region.ed_4hr_pct | number: '1.1-1' }}%</dd>
+                </div>
+                <div class="py-2 flex justify-between">
+                  <dt class="text-slate-600">Elective Median Wait</dt>
+                  <dd class="font-mono font-semibold text-slate-900">{{ m.region.elective_wait_weeks_latest | number: '1.1-1' }} wks</dd>
                 </div>
                 <div class="py-2 flex justify-between">
                   <dt class="text-slate-600">Clinical Vacancy Rate</dt>
@@ -217,6 +214,10 @@ import {StatePanel} from '../../shared/state-panel';
                   <dd class="font-mono font-semibold text-slate-900">{{ m.domestic_peer.ed_4hr_pct | number: '1.1-1' }}%</dd>
                 </div>
                 <div class="py-2 flex justify-between">
+                  <dt class="text-slate-600">Elective Median Wait</dt>
+                  <dd class="font-mono font-semibold text-slate-900">{{ m.domestic_peer.elective_wait_weeks_latest | number: '1.1-1' }} wks</dd>
+                </div>
+                <div class="py-2 flex justify-between">
                   <dt class="text-slate-600">Clinical Vacancy Rate</dt>
                   <dd class="font-mono font-semibold text-slate-900">{{ m.domestic_peer.vacancy_rate_pct | number: '1.1-1' }}%</dd>
                 </div>
@@ -240,16 +241,15 @@ export class PeerMatch {
     return filtered.length > 0 ? filtered : (this.data.overview()?.regions ?? []);
   });
 
-  readonly activeRegionId = computed(() => {
-    const id = this.data.selectedRegionId();
-    // Default to GBR-R11 if user visits Peer Match with untouched default or selected
-    return id || 'GBR-R11';
-  });
+  readonly activeRegionId = computed(
+    () => this.data.selectedRegionId() || this.data.overview()?.headline.uk_worst_region_id || '',
+  );
 
   readonly match = computed(() => {
     const wp = this.data.wasteAndPeers();
     if (!wp) return null;
-    return wp.peer_matches[this.activeRegionId()] ?? null;
+    const id = this.activeRegionId();
+    return (id ? wp.peer_matches[id] : undefined) ?? null;
   });
 
   constructor() {
@@ -259,6 +259,11 @@ export class PeerMatch {
   onSelectRegion(event: Event): void {
     const select = event.target as HTMLSelectElement;
     this.data.selectedRegionId.set(select.value);
+  }
+
+  selectDefaultUkWorst(): void {
+    const id = this.data.overview()?.headline.uk_worst_region_id;
+    if (id) this.data.selectedRegionId.set(id);
   }
 
   simulatePeerTarget(): void {

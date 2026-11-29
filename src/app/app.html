@@ -183,10 +183,12 @@
               </option>
               <option value="EU">EU Member States</option>
               <option value="NON_EU">Non-EU Comparators</option>
-              <option value="EUR">WHO Europe (EUR)</option>
-              <option value="AMR">WHO Americas (AMR)</option>
-              <option value="WPR">WHO Western Pacific (WPR)</option>
-              <option value="AFR">WHO Africa (AFR)</option>
+              <option value="European Region">WHO Europe</option>
+              <option value="Region of the Americas">WHO Americas</option>
+              <option value="Western Pacific Region">WHO Western Pacific</option>
+              <option value="African Region">WHO Africa</option>
+              <option value="Eastern Mediterranean Region">WHO E. Mediterranean</option>
+              <option value="South-East Asia Region">WHO South-East Asia</option>
             </select>
           </div>
 
@@ -215,7 +217,7 @@
         <div class="flex items-center justify-between md:justify-end gap-2.5 pt-1 md:pt-0 border-t border-slate-100 md:border-t-0 shrink-0">
           <div class="flex items-center gap-2 text-[11px] text-slate-500 whitespace-nowrap">
             <span>
-              Focus: <span class="font-mono font-semibold text-slate-900">{{ data.selectedRegionId() }}</span>
+              Focus: <span class="font-mono font-semibold text-slate-900">{{ data.selectedRegionId() || '...' }}</span>
             </span>
             @if (hasActiveFilters()) {
               <button

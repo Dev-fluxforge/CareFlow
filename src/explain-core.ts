@@ -11,6 +11,8 @@ export interface ExplainPayload {
   targetAlosDays: number;
   medicinesWasteCutPct: number;
   readmissionCutPctPoints: number;
+  assumedBedOccupancyPct: number;
+  turnoverCapturePct: number;
   patientsGained: number;
   patientsGainedPct: number;
   totalBedDaysSaved: number;
@@ -23,6 +25,32 @@ export interface ExplainResponse {
   explanation: string;
   mode: 'gemini' | 'template-fallback';
   model: string;
+}
+
+export interface AiHealthStatus {
+  aiConfigured: boolean;
+  model: string;
+}
+
+export function resolveAiModel(): string {
+  const configured = process.env['AI_MODEL']?.trim();
+  return configured && configured.length > 0 ? configured : DEFAULT_AI_MODEL;
+}
+
+export function hasConfiguredGeminiKey(): boolean {
+  const apiKey = process.env['GEMINI_API_KEY']?.trim();
+  return Boolean(
+    apiKey &&
+      apiKey !== 'MY_GEMINI_API_KEY' &&
+      apiKey !== 'YOUR_GEMINI_API_KEY',
+  );
+}
+
+export function getAiHealthStatus(): AiHealthStatus {
+  return {
+    aiConfigured: hasConfiguredGeminiKey(),
+    model: resolveAiModel(),
+  };
 }
 
 export function isValidExplainBody(
@@ -44,11 +72,13 @@ export function normalizeExplainPayload(
   return {
     regionId: body.regionId,
     regionName: body.regionName,
-    countryName: String(body.countryName ?? 'United Kingdom'),
-    baselineAlosDays: Number(body.baselineAlosDays ?? 7.0),
-    targetAlosDays: Number(body.targetAlosDays ?? 6.3),
-    medicinesWasteCutPct: Number(body.medicinesWasteCutPct ?? 10),
+    countryName: String(body.countryName ?? ''),
+    baselineAlosDays: Number(body.baselineAlosDays ?? 0),
+    targetAlosDays: Number(body.targetAlosDays ?? 0),
+    medicinesWasteCutPct: Number(body.medicinesWasteCutPct ?? 0),
     readmissionCutPctPoints: Number(body.readmissionCutPctPoints ?? 0),
+    assumedBedOccupancyPct: Number(body.assumedBedOccupancyPct ?? 85),
+    turnoverCapturePct: Number(body.turnoverCapturePct ?? 50),
     patientsGained: Number(body.patientsGained ?? 0),
     patientsGainedPct: Number(body.patientsGainedPct ?? 0),
     totalBedDaysSaved: Number(body.totalBedDaysSaved ?? 0),
@@ -66,7 +96,7 @@ export function buildTemplateExplanation(p: ExplainPayload): string {
 
   const stayClause =
     Number(alosDelta) > 0
-      ? `Reducing average length of stay in ${p.regionName} (${p.regionId}) from ${p.baselineAlosDays} days to ${p.targetAlosDays} days (${alosDelta} days shorter per inpatient stay) frees ${bedDaysFormatted} bed-days annually.`
+      ? `Reducing average length of stay in ${p.regionName} (${p.regionId}) from ${p.baselineAlosDays} days to ${p.targetAlosDays} days (${alosDelta} days shorter per inpatient stay) frees ${bedDaysFormatted} estimated bed-days annually.`
       : `Keeping average length of stay steady at ${p.baselineAlosDays} days focuses the intervention entirely on medicines waste.`;
 
   const medClause =
@@ -78,12 +108,7 @@ export function buildTemplateExplanation(p: ExplainPayload): string {
     ? ` Operational benchmarking against domestic peer ${p.peerBestId} indicates this improvement sits within observed regional feasibility, though this comparison shows association rather than guaranteed cause.`
     : '';
 
-  return `${stayClause} At an effective bed-turnover capture rate of 40.5%, this creates capacity for roughly ${patientsFormatted} additional inpatient treatments (+${p.patientsGainedPct}%) and avoids ${p.totalCo2eAvoidedTonnes.toLocaleString('en-GB')} tonnes CO2e per year.${medClause}${peerClause} Manager review and formal sign-off remain required before any operational change.`;
-}
-
-export function resolveAiModel(): string {
-  const configured = process.env['AI_MODEL']?.trim();
-  return configured && configured.length > 0 ? configured : DEFAULT_AI_MODEL;
+  return `${stayClause} Under the selected assumptions (${p.assumedBedOccupancyPct}% acute bed occupancy and ${p.turnoverCapturePct}% bed-turnover capture), this illustrative estimate creates capacity for roughly ${patientsFormatted} additional inpatient treatments (+${p.patientsGainedPct}%) and avoids ${p.totalCo2eAvoidedTonnes.toLocaleString('en-GB')} tonnes CO2e per year.${medClause}${peerClause} Manager review and formal sign-off remain required before any operational change.`;
 }
 
 export async function generateExplainBriefing(
@@ -93,7 +118,7 @@ export async function generateExplainBriefing(
   const apiKey = process.env['GEMINI_API_KEY']?.trim();
   const model = resolveAiModel();
 
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY' || apiKey === 'YOUR_GEMINI_API_KEY') {
+  if (!hasConfiguredGeminiKey() || !apiKey) {
     console.warn('[api/explain] GEMINI_API_KEY is missing or unset; serving deterministic template.');
     return {
       explanation: buildTemplateExplanation(payload),
@@ -109,8 +134,9 @@ export async function generateExplainBriefing(
       `Write a concise, grounded 3-4 sentence plain-English briefing for a regional health authority director reviewing this CareFlow What-If scenario.`,
       `Region: ${payload.regionName} (${payload.regionId}, ${payload.countryName}).`,
       `Levers: Average length of stay from ${payload.baselineAlosDays} days to ${payload.targetAlosDays} days; readmission cut ${payload.readmissionCutPctPoints} percentage points; medicines waste cut ${payload.medicinesWasteCutPct}%.`,
-      `Outputs: +${payload.patientsGained.toLocaleString('en-GB')} additional patients treated (+${payload.patientsGainedPct}%), ${payload.totalBedDaysSaved.toLocaleString('en-GB')} bed-days saved, £${payload.totalPoundsSavedGbp.toLocaleString('en-GB')} saved, ${payload.totalCo2eAvoidedTonnes.toLocaleString('en-GB')} tonnes CO2e avoided.`,
-      `Rules: Keep tone calm and clinical. Note that peer benchmarks show association, not guaranteed cause, and state that human approval is required before implementation. Do not use markdown bullet lists.`,
+      `Assumptions: ${payload.assumedBedOccupancyPct}% acute bed occupancy, ${payload.turnoverCapturePct}% turnover capture rate.`,
+      `Illustrative Outputs: +${payload.patientsGained.toLocaleString('en-GB')} additional patients treated (+${payload.patientsGainedPct}%), ${payload.totalBedDaysSaved.toLocaleString('en-GB')} bed-days saved, £${payload.totalPoundsSavedGbp.toLocaleString('en-GB')} saved, ${payload.totalCo2eAvoidedTonnes.toLocaleString('en-GB')} tonnes CO2e avoided.`,
+      `Rules: Keep tone calm and clinical. Label patient-gain projections as illustrative estimates, note that peer benchmarks show association rather than guaranteed cause, and state that human approval is required before implementation. Do not use markdown bullet lists.`,
     ].join('\n');
 
     let timer: ReturnType<typeof setTimeout> | undefined;

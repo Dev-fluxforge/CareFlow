@@ -2,45 +2,12 @@ import {isPlatformBrowser} from '@angular/common';
 import {computed, inject, Injectable, PLATFORM_ID, signal} from '@angular/core';
 import {AuditDecision, AuditLogEntry} from './models';
 
-const STORAGE_KEY = 'careflow_audit_log_v1';
-
-const SEED_ENTRIES: AuditLogEntry[] = [
-  {
-    id: 'AUD-2024-001',
-    timestampIso: '2026-11-26T09:15:00.000Z',
-    reviewer: 'Operations Director (Board)',
-    regionId: 'GBR-R11',
-    regionName: 'Greater Manchester & Pennine',
-    decision: 'Edited & Approved',
-    beforeSummary: 'ALOS 8.10d · Medicines waste 3.75%',
-    afterSummary: 'Target ALOS 7.20d · Medicines waste cut 12%',
-    patientsGained: 33282,
-    bedDaysSaved: 591692,
-    poundsSavedGbp: 246148794,
-    co2eAvoidedTonnes: 12970.5,
-    rationale: 'Phased discharge lounge rollout paired with GBR-R06 community step-down protocol.',
-  },
-  {
-    id: 'AUD-2024-002',
-    timestampIso: '2026-11-27T14:40:00.000Z',
-    reviewer: 'Chief Pharmacist',
-    regionId: 'GBR-R05',
-    regionName: 'West Midlands',
-    decision: 'Approved',
-    beforeSummary: 'ALOS 7.40d · Repeat PRN inhaler over-ordering',
-    afterSummary: 'Target ALOS 7.00d · Medicines waste cut 15%',
-    patientsGained: 12960,
-    bedDaysSaved: 224000,
-    poundsSavedGbp: 95826800,
-    co2eAvoidedTonnes: 4931.0,
-    rationale: 'Approved 28-day inhaler reconciliation and discharge pack standardisation.',
-  },
-];
+const STORAGE_KEY = 'careflow_audit_log_v2';
 
 @Injectable({providedIn: 'root'})
 export class AuditLogStore {
   private readonly platformId = inject(PLATFORM_ID);
-  readonly entries = signal<AuditLogEntry[]>(SEED_ENTRIES);
+  readonly entries = signal<AuditLogEntry[]>([]);
 
   readonly totalApprovedCount = computed(
     () => this.entries().filter((e) => e.decision !== 'Rejected').length,
@@ -57,14 +24,12 @@ export class AuditLogStore {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as AuditLogEntry[];
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
           this.entries.set(parsed);
-          return;
         }
       }
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(SEED_ENTRIES));
     } catch {
-      // Fall back to in-memory seed if storage is unavailable
+      // Fall back to empty in-memory log if storage is unavailable
     }
   }
 
@@ -98,6 +63,11 @@ export class AuditLogStore {
     this.entries.update((curr) => [newEntry, ...curr]);
     this.persist();
     return newEntry;
+  }
+
+  clearSessionLog(): void {
+    this.entries.set([]);
+    this.persist();
   }
 
   exportCsv(): void {

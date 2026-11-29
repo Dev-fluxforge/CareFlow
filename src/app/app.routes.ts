@@ -8,6 +8,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/overview/overview').then((m) => m.Overview),
   },
   {
+    path: 'evidence',
+    title: 'CareFlow — Dataset Evidence',
+    loadComponent: () => import('./features/evidence/evidence').then((m) => m.Evidence),
+  },
+  {
     path: 'capacity-forecast',
     title: 'CareFlow — Capacity Forecast',
     loadComponent: () =>

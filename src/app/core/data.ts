@@ -3,6 +3,7 @@ import {HttpClient} from '@angular/common/http';
 import {computed, inject, Injectable, PLATFORM_ID, signal} from '@angular/core';
 import {firstValueFrom} from 'rxjs';
 import {
+  EvidenceData,
   MedicinesData,
   OverviewData,
   RegionForecast,
@@ -11,7 +12,18 @@ import {
   WorkforceData,
 } from './models';
 
-export type CountryGroupFilter = 'ALL' | 'GBR' | 'EU' | 'NON_EU' | 'AFR' | 'AMR' | 'WPR';
+export type CountryGroupFilter =
+  | 'ALL'
+  | 'GBR'
+  | 'EU'
+  | 'NON_EU'
+  | 'European Region'
+  | 'Region of the Americas'
+  | 'Western Pacific Region'
+  | 'African Region'
+  | 'Eastern Mediterranean Region'
+  | 'South-East Asia Region';
+
 export type DateRangeFilter = '2024' | '2022-2024' | '2018-2024';
 
 @Injectable({providedIn: 'root'})
@@ -24,6 +36,7 @@ export class CareflowData {
   readonly wasteAndPeers = signal<WasteAndPeersData | null>(null);
   readonly workforce = signal<WorkforceData | null>(null);
   readonly medicines = signal<MedicinesData | null>(null);
+  readonly evidence = signal<EvidenceData | null>(null);
 
   readonly loadingOverview = signal<boolean>(true);
   readonly errorOverview = signal<string | null>(null);
@@ -40,9 +53,12 @@ export class CareflowData {
   readonly loadingMedicines = signal<boolean>(false);
   readonly errorMedicines = signal<string | null>(null);
 
-  // Global sticky filter state
+  readonly loadingEvidence = signal<boolean>(false);
+  readonly errorEvidence = signal<string | null>(null);
+
+  // Global sticky filter state (selectedRegionId is populated programmatically from overview.json)
   readonly countryGroup = signal<CountryGroupFilter>('ALL');
-  readonly selectedRegionId = signal<string>('GBR-R09');
+  readonly selectedRegionId = signal<string>('');
   readonly searchQuery = signal<string>('');
   readonly dateRange = signal<DateRangeFilter>('2022-2024');
 
@@ -56,7 +72,17 @@ export class CareflowData {
       if (grp === 'GBR' && r.country_code !== 'GBR') return false;
       if (grp === 'EU' && !r.eu_member) return false;
       if (grp === 'NON_EU' && r.eu_member) return false;
-      if ((grp === 'AFR' || grp === 'AMR' || grp === 'WPR') && r.who_region !== grp) return false;
+      if (
+        (grp === 'European Region' ||
+          grp === 'Region of the Americas' ||
+          grp === 'Western Pacific Region' ||
+          grp === 'African Region' ||
+          grp === 'Eastern Mediterranean Region' ||
+          grp === 'South-East Asia Region') &&
+        r.who_region !== grp
+      ) {
+        return false;
+      }
 
       if (q) {
         const match =
@@ -72,7 +98,7 @@ export class CareflowData {
   readonly selectedRegion = computed<RegionSummary | null>(() => {
     const data = this.overview();
     if (!data) return null;
-    const id = this.selectedRegionId();
+    const id = this.selectedRegionId() || data.headline.seeded_what_if.region_id;
     return data.regions.find((r) => r.region_id === id) ?? data.regions[0] ?? null;
   });
 
@@ -88,6 +114,9 @@ export class CareflowData {
     try {
       const res = await firstValueFrom(this.http.get<OverviewData>('/assets/data/overview.json'));
       this.overview.set(res);
+      if (!this.selectedRegionId()) {
+        this.selectedRegionId.set(res.headline.seeded_what_if.region_id);
+      }
     } catch {
       this.errorOverview.set('Could not load core regional overview metrics.');
     } finally {
@@ -156,6 +185,22 @@ export class CareflowData {
       this.errorMedicines.set('Could not load medicines waste figures.');
     } finally {
       this.loadingMedicines.set(false);
+    }
+  }
+
+  async ensureEvidence(): Promise<void> {
+    if (!isPlatformBrowser(this.platformId) || this.evidence() || this.loadingEvidence()) return;
+    this.loadingEvidence.set(true);
+    this.errorEvidence.set(null);
+    try {
+      const res = await firstValueFrom(
+        this.http.get<EvidenceData>('/assets/data/evidence.json'),
+      );
+      this.evidence.set(res);
+    } catch {
+      this.errorEvidence.set('Could not load statistical evidence analyses.');
+    } finally {
+      this.loadingEvidence.set(false);
     }
   }
 

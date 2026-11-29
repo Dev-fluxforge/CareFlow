@@ -6,13 +6,17 @@ import {
 } from '@angular/ssr/node';
 import express from 'express';
 import {join} from 'node:path';
-import {generateExplainBriefing, isValidExplainBody} from './explain-core';
+import {generateExplainBriefing, getAiHealthStatus, isValidExplainBody} from './explain-core';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 
 const app = express();
 app.use(express.json({limit: '256kb'}));
 const angularApp = new AngularNodeAppEngine();
+
+app.get('/api/health', (_req, res) => {
+  res.json(getAiHealthStatus());
+});
 
 app.post('/api/explain', async (req, res) => {
   if (!isValidExplainBody(req.body)) {

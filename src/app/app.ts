@@ -30,6 +30,7 @@ export class App {
 
   readonly navItems: NavItem[] = [
     {path: '/overview', label: 'Overview', icon: 'dashboard'},
+    {path: '/evidence', label: 'Evidence', icon: 'analytics'},
     {path: '/capacity-forecast', label: 'Capacity Forecast', icon: 'trending_up'},
     {path: '/bed-waste', label: 'Bed-Day Waste Radar', icon: 'hotel'},
     {path: '/peer-match', label: 'Peer Match', icon: 'compare_arrows'},

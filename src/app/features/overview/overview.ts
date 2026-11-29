@@ -53,29 +53,29 @@ import {StatePanel} from '../../shared/state-panel';
           <app-kpi-card
             [label]="'UK Elective Waits vs ' + h.wait_baseline_year"
             [value]="(h.uk_elective_wait_change_pct >= 0 ? '+' : '') + (h.uk_elective_wait_change_pct | number: '1.1-1') + '%'"
-            [context]="'Recovery rank #' + h.uk_recovery_rank + ' of ' + h.total_countries + ' countries in ' + h.latest_year + ' (highest backlog growth first).'"
+            [context]="(h.uk_elective_waits_2019_weeks | number: '1.2-2') + 'w -> ' + (h.uk_elective_waits_2024_weeks | number: '1.2-2') + 'w median wait (Rank #' + h.uk_recovery_rank + ' of ' + h.total_countries + ' countries).'"
             [period]="h.wait_baseline_year + ' vs ' + h.latest_year"
             source="synthetic"
-            formula="(UK_Waits_Latest - UK_Waits_Base) / UK_Waits_Base * 100"
-            [inputs]="'Quarterly elective_wait_list summed across all ' + h.uk_region_count + ' UK regions'"
+            formula="(MeanWaitWeeks_Latest - MeanWaitWeeks_Base) / MeanWaitWeeks_Base * 100"
+            [inputs]="'Simple mean of quarterly elective_wait_weeks across ' + h.uk_region_count + ' UK systems'"
           />
           <app-kpi-card
             label="UK Stay vs Best Practice"
             [value]="(h.uk_avg_alos_days | number: '1.2-2') + 'd vs ' + (h.uk_best_alos_days | number: '1.2-2') + 'd'"
-            [context]="'Cutting stays to ' + h.uk_best_region_id + ' treats ~' + (h.uk_patients_gained_pct_if_best | number: '1.1-1') + '% more patients and avoids ~' + (h.uk_co2e_avoided_kt_if_best | number: '1.1-1') + ' kt CO2e/yr.'"
-            [period]="h.latest_year + ' UK Inpatient Mean'"
-            source="synthetic"
-            formula="Patients = (BedDaysSaved / BestALOS) * 0.405; CO2e = BedDaysSaved * 21.875 kg / 1e6"
-            [inputs]="'UK ' + h.latest_year + ' admissions, avg_length_of_stay_days, ' + h.uk_best_region_id + ' benchmark (' + (h.uk_best_alos_days | number: '1.2-2') + 'd)'"
+            [context]="'Illustrative estimate: matching ' + h.uk_best_region_id + ' treats ~' + (h.uk_patients_gained_pct_if_best | number: '1.1-1') + '% more patients and avoids ~' + (h.uk_co2e_avoided_kt_if_best | number: '1.1-1') + ' kt CO2e/yr.'"
+            [period]="h.latest_year + ' UK Simple Mean'"
+            source="derived"
+            formula="EstDischarges = (beds_per_1000 * pop_k * 0.85 * 365) / ALOS; Patients = (BedDaysSaved / BestALOS) * 0.50"
+            [inputs]="'UK ' + h.latest_year + ' beds_per_1000, population_thousands, avg_length_of_stay_days, 85% occupancy & 50% turnover assumptions'"
           />
           <app-kpi-card
             label="30-Day Emergency Readmissions"
-            [value]="(h.uk_readmission_30d_pct | number: '1.1-1') + '%'"
-            context="Share of UK hospital discharges returning as emergencies within 30 days."
-            [period]="h.latest_year + ' UK Weighted Mean'"
+            [value]="(h.uk_readmission_30d_pct | number: '1.2-2') + '%'"
+            context="Simple regional mean share of UK hospital discharges returning as emergencies within 30 days."
+            [period]="h.latest_year + ' UK Simple Mean'"
             source="synthetic"
-            formula="sum(readmission_30d_pct * inpatient_admissions) / sum(inpatient_admissions)"
-            [inputs]="h.latest_year + ' quarterly readmission_30d_pct across ' + h.uk_region_count + ' UK regions'"
+            formula="mean(readmission_30d_pct) across UK region-quarters"
+            [inputs]="h.latest_year + ' quarterly readmission_30d_pct across ' + h.uk_region_count + ' UK systems'"
           />
           <app-kpi-card
             label="Clinical Post Vacancy Rate"
@@ -83,8 +83,8 @@ import {StatePanel} from '../../shared/state-panel';
             [context]="h.uk_clinical_vacancy_text"
             [period]="h.latest_year + ' Annual Workforce'"
             source="synthetic"
-            formula="sum(vacancy_rate_pct * clinical_posts_fte) / sum(clinical_posts_fte)"
-            [inputs]="h.latest_year + ' workforce.csv clinical_posts_fte and vacancy_rate_pct'"
+            formula="mean(vacancy_rate_pct) across UK systems"
+            [inputs]="h.latest_year + ' workforce.csv vacancy_rate_pct and burnout_index (0–100)'"
           />
         </section>
 
@@ -138,13 +138,17 @@ import {StatePanel} from '../../shared/state-panel';
                   Elective Wait Growth by Country ({{ h.wait_baseline_year }} to {{ h.latest_year }})
                 </h2>
                 <p class="text-xs text-slate-500">
-                  Top 14 steepest elective backlog increases across the {{ h.total_countries }}-country dataset.
+                  Top 14 steepest percentage increases in median elective wait weeks across {{ h.total_countries }} countries.
                 </p>
               </div>
               <app-source-badge kind="synthetic" />
             </div>
-            <div class="relative h-72 w-full">
-              <canvas #recoveryChart aria-label="Bar chart of elective wait growth from 2019 to 2024 across countries"></canvas>
+            <div class="relative h-72 w-full flex-1">
+              <canvas #recoveryChart aria-label="Bar chart of elective wait weeks growth from 2019 to 2024 across countries"></canvas>
+            </div>
+            <div class="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+              <app-source-badge kind="synthetic" />
+              <span>Simple mean of quarterly elective_wait_weeks per country</span>
             </div>
           </div>
         </section>
@@ -204,15 +208,15 @@ import {StatePanel} from '../../shared/state-panel';
                     <span [class]="pressureTextClass(reg.pressure_level)">{{ reg.pressure_level }}</span>
                   </div>
                   <div class="mt-1 text-sm font-medium text-slate-900 truncate">{{ reg.region_name }}</div>
-                  <div class="text-[11px] text-slate-500">{{ reg.country_name }}</div>
+                  <div class="text-[11px] text-slate-500">{{ reg.country_name }} &middot; {{ reg.area_type }}</div>
                   <div class="mt-2.5 pt-2 border-t border-slate-100 grid grid-cols-3 gap-1 text-[11px] tabular-nums">
                     <div>
                       <div class="text-slate-400">ALOS</div>
                       <div class="font-semibold text-slate-800">{{ reg.alos_days | number: '1.1-1' }}d</div>
                     </div>
                     <div>
-                      <div class="text-slate-400">Readm</div>
-                      <div class="font-semibold text-slate-800">{{ reg.readmission_30d_pct | number: '1.1-1' }}%</div>
+                      <div class="text-slate-400">Wait</div>
+                      <div class="font-semibold text-slate-800">{{ reg.elective_wait_weeks_latest | number: '1.1-1' }}w</div>
                     </div>
                     <div>
                       <div class="text-slate-400">Vacancy</div>
@@ -231,8 +235,9 @@ import {StatePanel} from '../../shared/state-panel';
                     <th class="py-2.5 px-3">Country</th>
                     <th class="py-2.5 px-3 text-right">ALOS (d)</th>
                     <th class="py-2.5 px-3 text-right">30d Readm</th>
-                    <th class="py-2.5 px-3 text-right">Wasted Bed-Days</th>
-                    <th class="py-2.5 px-3 text-right">Q1 ICU Fcst</th>
+                    <th class="py-2.5 px-3 text-right">Wait (w)</th>
+                    <th class="py-2.5 px-3 text-right">Est. Wasted Bed-Days</th>
+                    <th class="py-2.5 px-3 text-right">Next-Q ICU Fcst</th>
                     <th class="py-2.5 px-3 text-right">Vacancy</th>
                     <th class="py-2.5 px-3">Pressure</th>
                     <th class="py-2.5 px-4 text-right">Action</th>
@@ -250,6 +255,7 @@ import {StatePanel} from '../../shared/state-panel';
                       <td class="py-2.5 px-3 text-slate-700">{{ reg.country_name }}</td>
                       <td class="py-2.5 px-3 text-right font-mono text-slate-900">{{ reg.alos_days | number: '1.2-2' }}</td>
                       <td class="py-2.5 px-3 text-right font-mono text-slate-900">{{ reg.readmission_30d_pct | number: '1.1-1' }}%</td>
+                      <td class="py-2.5 px-3 text-right font-mono text-slate-900">{{ reg.elective_wait_weeks_latest | number: '1.1-1' }}</td>
                       <td class="py-2.5 px-3 text-right font-mono font-medium text-slate-900">
                         {{ reg.bed_days_wasted | number }}
                       </td>
@@ -354,7 +360,7 @@ export class Overview implements OnDestroy {
           labels: topCountries.map((c) => c.country_name),
           datasets: [
             {
-              label: `Elective Wait Growth ${ov.headline.wait_baseline_year} -> ${ov.headline.latest_year} (%)`,
+              label: `Median Wait Change ${ov.headline.wait_baseline_year} -> ${ov.headline.latest_year} (%)`,
               data: topCountries.map((c) => c.wait_change_pct),
               backgroundColor: topCountries.map((c) =>
                 c.country_code === 'GBR' ? '#0F766E' : '#94A3B8',
@@ -371,7 +377,7 @@ export class Overview implements OnDestroy {
             legend: {display: false},
             tooltip: {
               callbacks: {
-                label: (ctx) => `+${ctx.parsed.x}% vs ${ov.headline.wait_baseline_year} baseline`,
+                label: (ctx) => `+${ctx.parsed.x}% median wait weeks vs ${ov.headline.wait_baseline_year}`,
               },
             },
           },
@@ -390,7 +396,6 @@ export class Overview implements OnDestroy {
     });
 
     effect(() => {
-      // Reset pagination when filter changes
       this.data.countryGroup();
       this.data.searchQuery();
       this.page.set(0);

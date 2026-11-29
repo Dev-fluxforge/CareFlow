@@ -141,6 +141,12 @@ import {ChangeDetectionStrategy, Component, input} from '@angular/core';
           <polyline points="7 10 12 15 17 10" />
           <line x1="12" y1="15" x2="12" y2="3" />
         }
+        @case ('analytics') {
+          <path d="M3 3v18h18" />
+          <rect x="7" y="10" width="3" height="7" rx="0.5" />
+          <rect x="12" y="6" width="3" height="11" rx="0.5" />
+          <rect x="17" y="12" width="3" height="5" rx="0.5" />
+        }
       }
     </svg>
   `,

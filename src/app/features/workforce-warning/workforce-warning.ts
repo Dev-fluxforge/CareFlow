@@ -30,22 +30,20 @@ import {StatePanel} from '../../shared/state-panel';
             Staff Burnout &amp; Vacancy Early Warning
           </h1>
           <p class="mt-1 text-sm text-slate-600 max-w-3xl">
-            Flags regions where rising clinical burnout and overtime precede higher next-year vacancy rates against the {{ ukVacancyBaseline() | number: '1.1-1' }}% UK baseline.
+            Flags regions where rising clinical burnout (0–100 scale) precedes higher next-year vacancy rates against the {{ ukVacancyBaseline() | number: '1.1-1' }}% UK baseline.
           </p>
         </div>
         <div class="flex items-center gap-3 shrink-0">
           <app-source-badge kind="synthetic" />
           <app-calc-popover
-            title="Next-Year Vacancy Warning"
-            formula="Vacancy_next = Vacancy_curr + (BurnoutDelta_1yr * slope + (Burnout_curr - 5.8) * 0.28)"
-            inputs="Annual workforce.csv burnout_index_10 (t-1 -> t), vacancy_rate_pct, overtime"
+            title="Next-Year Vacancy Warning (0–100 Burnout Scale)"
+            [formula]="'VacDelta = (Burnout - ' + meanBurnout() + ') * ' + (lagSlope() * 0.25 | number: '1.3-3') + ' + BurnoutDelta_1yr * ' + (lagSlope() | number: '1.3-3')"
+            inputs="Annual workforce.csv burnout_index (0–100, t-1 -> t), vacancy_rate_pct, doctors_per_1000, nurses_per_1000"
           />
         </div>
       </div>
 
-      <app-association-caveat
-        [detail]="caveatText()"
-      />
+      <app-association-caveat [detail]="caveatText()" />
 
       @if (data.loadingWorkforce()) {
         <app-state-panel mode="loading" />
@@ -63,6 +61,7 @@ import {StatePanel} from '../../shared/state-panel';
           (action)="data.resetFilters()"
         />
       } @else {
+        @let thr = thresholds()!;
         <!-- Summary KPIs -->
         <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <app-kpi-card
@@ -71,13 +70,13 @@ import {StatePanel} from '../../shared/state-panel';
             [context]="ukVacancyText()"
             [period]="latestYearLabel() + ' Workforce'"
             source="synthetic"
-            formula="sum(vacancy_rate_pct * clinical_posts_fte) / sum(clinical_posts_fte)"
+            formula="mean(vacancy_rate_pct) across UK systems"
             [inputs]="'workforce.csv ' + latestYearLabel() + ' UK rows'"
           />
           <app-kpi-card
-            label="Lagged Burnout-Vacancy Correlation"
-            [value]="'r = ' + (pearsonR() | number: '1.2-2')"
-            context="Prior-year burnout index strongly co-moves with next-year clinical vacancies."
+            label="Burnout–Vacancy Correlation"
+            [value]="'r = ' + (laggedR() | number: '1.2-2') + ' (lag)'"
+            [context]="'Same-year Pearson r = ' + (sameYearR() | number: '1.2-2') + '; 1-year lagged burnout co-moves with next-year clinical vacancies.'"
             [period]="yearsRange() + ' Panel'"
             source="synthetic"
             formula="Pearson_r(burnout_index[t-1], vacancy_rate_pct[t])"
@@ -86,11 +85,11 @@ import {StatePanel} from '../../shared/state-panel';
           <app-kpi-card
             label="High-Risk Regions (Filtered)"
             [value]="highRiskCount() + ' of ' + filteredWorkforce().length"
-            context="Regions with Burnout >= 6.8/10, Vacancy >= 14.2%, or projected jump >= 0.5pp."
+            [context]="'Data-derived 2024 cutoffs: Burnout >= ' + (thr.burnout_p75 | number: '1.1-1') + '/100 (P75), Vacancy >= ' + (thr.vacancy_p90 | number: '1.1-1') + '% (P90), or jump >= 0.5pp.'"
             period="Next-Year Early Warning"
             source="synthetic"
-            formula="High Risk if burnout >= 6.8 or vacancy >= 14.2 or pred_delta >= 0.5"
-            [inputs]="latestYearLabel() + ' burnout_index_10 and vacancy_rate_pct'"
+            [formula]="'High Risk >= P75 burnout (' + thr.burnout_p75 + ') or >= P90 vacancy (' + thr.vacancy_p90 + '%) or pred_delta >= 0.5'"
+            [inputs]="latestYearLabel() + ' cross-regional distribution across all ' + regionCount() + ' systems'"
           />
         </section>
 
@@ -103,7 +102,7 @@ import {StatePanel} from '../../shared/state-panel';
                   {{ wf.region_id }} — {{ wf.region_name }}: Burnout vs Vacancy Trajectory ({{ yearsRange() }})
                 </h2>
                 <p class="text-xs text-slate-500">
-                  Current burnout {{ wf.burnout_index | number: '1.1-1' }}/10 &middot; Current vacancy {{ wf.vacancy_rate_pct | number: '1.1-1' }}% &middot; Projected next-year vacancy {{ wf.predicted_next_year_vacancy_pct | number: '1.1-1' }}%
+                  Current burnout {{ wf.burnout_index | number: '1.1-1' }}/100 &middot; Current vacancy {{ wf.vacancy_rate_pct | number: '1.1-1' }}% &middot; Projected next-year vacancy {{ wf.predicted_next_year_vacancy_pct | number: '1.1-1' }}%
                 </p>
               </div>
               <select
@@ -118,7 +117,11 @@ import {StatePanel} from '../../shared/state-panel';
               </select>
             </div>
             <div class="relative h-64 w-full">
-              <canvas #wfChart aria-label="Dual line chart comparing burnout index and vacancy rate from 2018 to 2024"></canvas>
+              <canvas #wfChart aria-label="Dual line chart comparing burnout index (0 to 100) and vacancy rate from 2018 to 2024"></canvas>
+            </div>
+            <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+              <app-source-badge kind="synthetic" />
+              <span>{{ thr.rule }}</span>
             </div>
           </section>
         }
@@ -130,7 +133,7 @@ import {StatePanel} from '../../shared/state-panel';
               Workforce Early-Warning Register ({{ filteredWorkforce().length }} regions)
             </h2>
             <p class="text-xs text-slate-500">
-              Click any region row to inspect its 7-year burnout-to-vacancy trajectory.
+              Click any region row to inspect its 7-year burnout-to-vacancy trajectory (0–100 burnout index).
             </p>
           </div>
           <div class="overflow-x-auto">
@@ -138,9 +141,9 @@ import {StatePanel} from '../../shared/state-panel';
               <thead>
                 <tr class="border-b border-slate-200 bg-slate-50 text-slate-600 font-medium">
                   <th class="py-2.5 px-4">Region</th>
-                  <th class="py-2.5 px-3 text-right">Posts (FTE)</th>
-                  <th class="py-2.5 px-3 text-right">Burnout (/10)</th>
-                  <th class="py-2.5 px-3 text-right">Overtime (h/wk)</th>
+                  <th class="py-2.5 px-3 text-right">Doctors / 1k</th>
+                  <th class="py-2.5 px-3 text-right">Nurses / 1k</th>
+                  <th class="py-2.5 px-3 text-right">Burnout (/100)</th>
                   <th class="py-2.5 px-3 text-right">Current Vacancy</th>
                   <th class="py-2.5 px-3 text-right">Next-Yr Projection</th>
                   <th class="py-2.5 px-4">Warning Tier</th>
@@ -156,13 +159,13 @@ import {StatePanel} from '../../shared/state-panel';
                       <div class="font-medium text-slate-900">{{ row.region_name }}</div>
                       <div class="font-mono text-[11px] text-slate-500">{{ row.region_id }} &middot; {{ row.country_name }}</div>
                     </td>
-                    <td class="py-2.5 px-3 text-right font-mono text-slate-800">{{ row.clinical_posts_fte | number }}</td>
-                    <td class="py-2.5 px-3 text-right font-mono font-semibold text-slate-900">{{ row.burnout_index | number: '1.2-2' }}</td>
-                    <td class="py-2.5 px-3 text-right font-mono text-slate-800">{{ row.weekly_overtime_hours | number: '1.1-1' }}</td>
+                    <td class="py-2.5 px-3 text-right font-mono text-slate-800">{{ row.doctors_per_1000 | number: '1.2-2' }}</td>
+                    <td class="py-2.5 px-3 text-right font-mono text-slate-800">{{ row.nurses_per_1000 | number: '1.2-2' }}</td>
+                    <td class="py-2.5 px-3 text-right font-mono font-semibold text-slate-900">{{ row.burnout_index | number: '1.1-1' }}</td>
                     <td class="py-2.5 px-3 text-right font-mono text-slate-900">{{ row.vacancy_rate_pct | number: '1.1-1' }}%</td>
                     <td class="py-2.5 px-3 text-right font-mono font-semibold text-slate-900">
                       {{ row.predicted_next_year_vacancy_pct | number: '1.1-1' }}%
-                      <span class="text-[11px] text-slate-500">({{ row.predicted_vacancy_change_pct >= 0 ? '+' : '' }}{{ row.predicted_vacancy_change_pct | number: '1.1-1' }})</span>
+                      <span class="text-[11px] text-slate-500">({{ row.predicted_vacancy_change_pct >= 0 ? '+' : '' }}{{ row.predicted_vacancy_change_pct | number: '1.2-2' }})</span>
                     </td>
                     <td class="py-2.5 px-4">
                       <span
@@ -188,21 +191,29 @@ export class WorkforceWarning implements OnDestroy {
   readonly wfChartRef = viewChild<ElementRef<HTMLCanvasElement>>('wfChart');
   private chart: Chart | null = null;
 
-  readonly pearsonR = computed(() => this.data.workforce()?.correlation.pearson_r_lagged_burnout_to_vacancy ?? 0);
+  readonly thresholds = computed(() => this.data.workforce()?.thresholds ?? null);
+  readonly sameYearR = computed(() => this.data.workforce()?.correlation.pearson_r_same_year ?? 0);
+  readonly laggedR = computed(() => this.data.workforce()?.correlation.pearson_r_lagged_burnout_to_vacancy ?? 0);
+  readonly lagSlope = computed(() => this.data.workforce()?.correlation.slope_vacancy_pct_per_burnout_pt ?? 0);
+  readonly meanBurnout = computed(() => this.data.workforce()?.correlation.mean_burnout_latest ?? 0);
   readonly pairCount = computed(() => this.data.workforce()?.correlation.pair_count ?? 0);
-  readonly regionCount = computed(() => this.data.workforce()?.correlation.region_count ?? this.data.overview()?.headline.total_regions ?? 0);
-  readonly yearsRange = computed(() => this.data.workforce()?.correlation.years_range ?? this.data.overview()?.headline.workforce_years_range ?? '');
+  readonly regionCount = computed(
+    () => this.data.workforce()?.correlation.region_count ?? this.data.overview()?.headline.total_regions ?? 0,
+  );
+  readonly yearsRange = computed(
+    () => this.data.workforce()?.correlation.years_range ?? this.data.overview()?.headline.workforce_years_range ?? '',
+  );
   readonly latestYearLabel = computed(() => String(this.data.overview()?.headline.latest_year ?? 'Latest'));
   readonly ukVacancyBaseline = computed(() => this.data.overview()?.headline.uk_vacancy_rate_pct ?? 0);
   readonly ukVacancyText = computed(() => {
     const h = this.data.overview()?.headline;
     if (!h) return '';
-    return `${h.uk_vacancy_rate_pct.toFixed(1)}% of clinical posts across the ${h.uk_region_count} UK regions are currently vacant.`;
+    return `${h.uk_vacancy_rate_pct.toFixed(1)}% simple mean clinical vacancy across ${h.uk_region_count} UK systems (burnout ${h.uk_burnout_index.toFixed(1)}/100).`;
   });
   readonly caveatText = computed(
     () =>
       this.data.workforce()?.correlation.caveat ??
-      'Rising burnout correlates with higher next-year vacancies, though local labour supply and pay policy also drive outcomes.',
+      'This shows association, not cause. Rising burnout correlates with higher next-year vacancies alongside local labour supply.',
   );
 
   readonly filteredWorkforce = computed(() => {
@@ -238,7 +249,7 @@ export class WorkforceWarning implements OnDestroy {
           datasets: [
             {
               label: 'Vacancy Rate (%)',
-              data: wf.history.map((h) => h.vacancy),
+              data: wf.history.map((h) => h.vacancy_rate_pct),
               borderColor: '#DC2626',
               backgroundColor: 'rgba(220, 38, 38, 0.1)',
               yAxisID: 'y',
@@ -246,8 +257,8 @@ export class WorkforceWarning implements OnDestroy {
               borderWidth: 2.5,
             },
             {
-              label: 'Burnout Index (1–10)',
-              data: wf.history.map((h) => h.burnout),
+              label: 'Burnout Index (0–100)',
+              data: wf.history.map((h) => h.burnout_index),
               borderColor: '#0F766E',
               backgroundColor: 'rgba(15, 118, 110, 0.1)',
               yAxisID: 'y1',
@@ -272,9 +283,9 @@ export class WorkforceWarning implements OnDestroy {
             y1: {
               type: 'linear',
               position: 'right',
-              min: 3,
-              max: 10,
-              title: {display: true, text: 'Burnout /10'},
+              min: 40,
+              max: 90,
+              title: {display: true, text: 'Burnout /100'},
               grid: {drawOnChartArea: false},
               ticks: {font: {family: 'JetBrains Mono', size: 11}},
             },

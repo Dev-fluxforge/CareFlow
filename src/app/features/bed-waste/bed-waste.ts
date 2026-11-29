@@ -30,21 +30,21 @@ import {StatePanel} from '../../shared/state-panel';
             Bed-Day Waste Radar
           </h1>
           <p class="mt-1 text-sm text-slate-600 max-w-3xl">
-            Regions ranked by annual bed-days lost to excess length of stay and preventable 30-day emergency readmissions compared against domestic best practice.
+            Regions ranked by illustrative annual bed-days lost to excess length of stay and preventable 30-day emergency readmissions compared against domestic best practice.
           </p>
         </div>
         <div class="flex items-center gap-3 shrink-0">
-          <app-source-badge kind="synthetic" />
+          <app-source-badge kind="derived" />
           <app-calc-popover
-            title="Bed-Days Wasted"
-            formula="Admissions * max(0, ALOS - BestPeerALOS) + ReadmExcessEpisodes * 5.2d"
-            inputs="2024 inpatient_admissions, avg_length_of_stay_days, readmission_30d_pct, domestic peer benchmark"
+            title="Estimated Bed-Days Wasted"
+            formula="EstDischarges = (beds_per_1000 * pop_k * 0.85 * 365) / ALOS; Wasted = EstDischarges * max(0, ALOS - PeerBest) + ReadmExcess * 5.2d"
+            inputs="2024 beds_per_1000, population_thousands, avg_length_of_stay_days, readmission_30d_pct, 85% acute bed occupancy assumption"
           />
         </div>
       </div>
 
       <app-association-caveat
-        detail="Comparing length of stay and readmissions across regions reflects case-mix and local care pathways as well as hospital flow."
+        detail="Comparing length of stay and readmissions across regions reflects case-mix and local care pathways as well as hospital flow. Discharge capacity and patient-gain numbers are illustrative estimates."
       />
 
       @if (data.loadingWaste()) {
@@ -71,13 +71,17 @@ import {StatePanel} from '../../shared/state-panel';
                 Top 12 Highest Bed-Day Waste Regions (Current Filter)
               </h2>
               <p class="text-xs text-slate-500">
-                Stacked annual bed-days lost to excess length of stay vs excess 30-day emergency readmissions.
+                Stacked estimated annual bed-days lost to excess length of stay vs excess 30-day emergency readmissions.
               </p>
             </div>
             <app-source-badge kind="synthetic" />
           </div>
           <div class="relative h-72 w-full">
             <canvas #wasteChart aria-label="Stacked bar chart of wasted bed-days by region"></canvas>
+          </div>
+          <div class="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+            <app-source-badge kind="synthetic" />
+            <span>Derived from beds_per_1000 * population_thousands at 85% assumed acute occupancy</span>
           </div>
         </section>
 
@@ -90,7 +94,7 @@ import {StatePanel} from '../../shared/state-panel';
               </h2>
               @if (data.overview()?.headline; as h) {
                 <p class="text-xs text-slate-500">
-                  UK reference benchmark: {{ h.uk_avg_alos_days | number: '1.2-2' }}d weighted mean stay vs {{ h.uk_best_alos_days | number: '1.2-2' }}d best practice ({{ h.uk_best_region_id }}); {{ h.uk_readmission_30d_pct | number: '1.1-1' }}% 30-day readmissions.
+                  UK reference benchmark: {{ h.uk_avg_alos_days | number: '1.2-2' }}d simple mean stay vs {{ h.uk_best_alos_days | number: '1.2-2' }}d best practice ({{ h.uk_best_region_id }}); {{ h.uk_readmission_30d_pct | number: '1.2-2' }}% 30-day readmissions.
                 </p>
               }
             </div>
@@ -104,8 +108,8 @@ import {StatePanel} from '../../shared/state-panel';
                   <th class="py-2.5 px-3">Region</th>
                   <th class="py-2.5 px-3 text-right">ALOS vs Peer</th>
                   <th class="py-2.5 px-3 text-right">30d Readm</th>
-                  <th class="py-2.5 px-3 text-right">Total Bed-Days Wasted</th>
-                  <th class="py-2.5 px-3 text-right">Patients Gained*</th>
+                  <th class="py-2.5 px-3 text-right">Est. Bed-Days Wasted</th>
+                  <th class="py-2.5 px-3 text-right">Patients Gained (Illustrative)*</th>
                   <th class="py-2.5 px-3 text-right">CO2e Avoided (t)</th>
                   <th class="py-2.5 px-4 text-right">Actions</th>
                 </tr>
@@ -120,7 +124,7 @@ import {StatePanel} from '../../shared/state-panel';
                     </td>
                     <td class="py-2.5 px-3 text-right font-mono">
                       <span class="font-semibold text-slate-900">{{ row.alos_days | number: '1.2-2' }}d</span>
-                      <span class="text-slate-400"> / {{ row.peer_best_alos_days | number: '1.1-1' }}d</span>
+                      <span class="text-slate-400"> / {{ row.peer_best_alos_days | number: '1.2-2' }}d</span>
                     </td>
                     <td class="py-2.5 px-3 text-right font-mono text-slate-900">
                       {{ row.readmission_30d_pct | number: '1.1-1' }}%
@@ -156,7 +160,7 @@ import {StatePanel} from '../../shared/state-panel';
             </table>
           </div>
           <div class="px-5 py-3 border-t border-slate-100 text-[11px] text-slate-500">
-            *Patients gained assumes 40.5% effective bed-turnover capture when closing the excess ALOS gap to domestic best peer.
+            *Illustrative estimate: assumes 85% acute bed occupancy to derive annual discharges from beds_per_1000 and 50% bed-turnover capture when closing the excess ALOS gap to domestic best peer. Adjust both assumptions in What-If Copilot.
           </div>
         </section>
       }

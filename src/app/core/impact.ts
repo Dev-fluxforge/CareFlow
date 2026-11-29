@@ -4,6 +4,7 @@ export interface RegionImpactBaseline {
   country_code: string;
   country_name: string;
   population: number;
+  total_beds: number;
   annual_admissions: number;
   alos_days: number;
   peer_best_alos_days: number;
@@ -18,6 +19,8 @@ export interface WhatIfLevers {
   targetAlosDays: number;
   medicinesWasteCutPct: number; // 0 to 100 (% reduction in wasted medicines)
   readmissionCutPctPoints: number; // 0 to 5 percentage points reduction
+  assumedBedOccupancyPct?: number; // user-adjustable assumption, default 85%
+  turnoverCapturePct?: number; // user-adjustable assumption, default 50%
 }
 
 export interface WhatIfImpactResult {
@@ -26,6 +29,9 @@ export interface WhatIfImpactResult {
   baselineAlosDays: number;
   targetAlosDays: number;
   alosReductionDays: number;
+  estimatedAnnualAdmissions: number;
+  assumedBedOccupancyPct: number;
+  turnoverCapturePct: number;
   alosBedDaysSaved: number;
   readmissionBedDaysSaved: number;
   totalBedDaysSaved: number;
@@ -40,7 +46,8 @@ export interface WhatIfImpactResult {
 }
 
 export const IMPACT_CONSTANTS = {
-  BED_UTILIZATION_CAPTURE_RATE: 0.405,
+  DEFAULT_ASSUMED_BED_OCCUPANCY_PCT: 85,
+  DEFAULT_TURNOVER_CAPTURE_PCT: 50,
   CO2E_KG_PER_BED_DAY: 21.875,
   COST_PER_BED_DAY_GBP: 410,
   AVG_READMISSION_STAY_DAYS: 5.2,
@@ -52,18 +59,44 @@ export function clamp(val: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, val));
 }
 
+export function estimateAnnualDischarges(
+  totalBeds: number,
+  assumedBedOccupancyPct: number,
+  baselineAlosDays: number,
+): number {
+  if (totalBeds <= 0 || baselineAlosDays <= 0) return 0;
+  const occ = clamp(assumedBedOccupancyPct, 50, 99) / 100;
+  return Math.round((totalBeds * occ * 365) / Math.max(1, baselineAlosDays));
+}
+
 export function calculateWhatIfImpact(
   region: RegionImpactBaseline,
   levers: WhatIfLevers,
 ): WhatIfImpactResult {
-  const safeAlosTarget = clamp(levers.targetAlosDays, 3.5, region.alos_days);
+  const safeAlosTarget = clamp(levers.targetAlosDays, 3.0, region.alos_days);
   const safeMedCutPct = clamp(levers.medicinesWasteCutPct, 0, 100);
   const safeReadmCut = clamp(levers.readmissionCutPctPoints, 0, Math.min(5, region.readmission_30d_pct));
+  const safeOccPct = clamp(
+    levers.assumedBedOccupancyPct ?? IMPACT_CONSTANTS.DEFAULT_ASSUMED_BED_OCCUPANCY_PCT,
+    60,
+    98,
+  );
+  const safeCapturePct = clamp(
+    levers.turnoverCapturePct ?? IMPACT_CONSTANTS.DEFAULT_TURNOVER_CAPTURE_PCT,
+    10,
+    100,
+  );
+
+  // Derive estimated annual discharges directly from beds_per_1000 * pop_k * occupancy * 365 / baseline ALOS
+  const estimatedAnnualAdmissions =
+    region.total_beds > 0
+      ? estimateAnnualDischarges(region.total_beds, safeOccPct, region.alos_days)
+      : region.annual_admissions;
 
   const alosReductionDays = Math.max(0, Number((region.alos_days - safeAlosTarget).toFixed(2)));
-  const alosBedDaysSaved = Math.round(region.annual_admissions * alosReductionDays);
+  const alosBedDaysSaved = Math.round(estimatedAnnualAdmissions * alosReductionDays);
 
-  const readmissionEpisodesAvoided = region.annual_admissions * (safeReadmCut / 100);
+  const readmissionEpisodesAvoided = estimatedAnnualAdmissions * (safeReadmCut / 100);
   const readmissionBedDaysSaved = Math.round(
     readmissionEpisodesAvoided * IMPACT_CONSTANTS.AVG_READMISSION_STAY_DAYS,
   );
@@ -71,11 +104,11 @@ export function calculateWhatIfImpact(
   const totalBedDaysSaved = alosBedDaysSaved + readmissionBedDaysSaved;
 
   const patientsGained = Math.round(
-    (alosBedDaysSaved / Math.max(1, safeAlosTarget)) * IMPACT_CONSTANTS.BED_UTILIZATION_CAPTURE_RATE,
+    (alosBedDaysSaved / Math.max(1, safeAlosTarget)) * (safeCapturePct / 100),
   );
   const patientsGainedPct =
-    region.annual_admissions > 0
-      ? Number(((patientsGained / region.annual_admissions) * 100).toFixed(1))
+    estimatedAnnualAdmissions > 0
+      ? Number(((patientsGained / estimatedAnnualAdmissions) * 100).toFixed(1))
       : 0;
 
   const bedPoundsSavedGbp = Math.round(totalBedDaysSaved * IMPACT_CONSTANTS.COST_PER_BED_DAY_GBP);
@@ -102,6 +135,9 @@ export function calculateWhatIfImpact(
     baselineAlosDays: region.alos_days,
     targetAlosDays: Number(safeAlosTarget.toFixed(2)),
     alosReductionDays,
+    estimatedAnnualAdmissions,
+    assumedBedOccupancyPct: safeOccPct,
+    turnoverCapturePct: safeCapturePct,
     alosBedDaysSaved,
     readmissionBedDaysSaved,
     totalBedDaysSaved,
