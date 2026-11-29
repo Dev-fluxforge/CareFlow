@@ -1,14 +1,14 @@
 import {DatePipe, DecimalPipe} from '@angular/common';
 import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
-import {MatIconModule} from '@angular/material/icon';
 import {RouterLink} from '@angular/router';
 import {AuditLogStore} from '../../core/audit';
 import {AuditDecision} from '../../core/models';
+import {AppIcon} from '../../shared/icon';
 import {StatePanel} from '../../shared/state-panel';
 
 @Component({
   selector: 'app-audit-log',
-  imports: [DatePipe, DecimalPipe, MatIconModule, RouterLink, StatePanel],
+  imports: [DatePipe, DecimalPipe, AppIcon, RouterLink, StatePanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -27,7 +27,7 @@ import {StatePanel} from '../../shared/state-panel';
             routerLink="/what-if"
             class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap"
           >
-            <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">tune</mat-icon>
+            <app-icon name="tune" iconClass="w-[15px] h-[15px]" />
             <span>New What-If Review</span>
           </a>
           <button
@@ -35,7 +35,7 @@ import {StatePanel} from '../../shared/state-panel';
             (click)="audit.exportCsv()"
             class="inline-flex items-center gap-1.5 rounded-md bg-teal-800 px-3.5 py-2 text-xs font-medium text-white hover:bg-teal-900 whitespace-nowrap cursor-pointer"
           >
-            <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">download</mat-icon>
+            <app-icon name="download" iconClass="w-[15px] h-[15px]" />
             <span>Export CSV</span>
           </button>
         </div>

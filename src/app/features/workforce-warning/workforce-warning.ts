@@ -30,7 +30,7 @@ import {StatePanel} from '../../shared/state-panel';
             Staff Burnout &amp; Vacancy Early Warning
           </h1>
           <p class="mt-1 text-sm text-slate-600 max-w-3xl">
-            Flags regions where rising clinical burnout and overtime precede higher next-year vacancy rates against the 13.5% baseline.
+            Flags regions where rising clinical burnout and overtime precede higher next-year vacancy rates against the {{ ukVacancyBaseline() | number: '1.1-1' }}% UK baseline.
           </p>
         </div>
         <div class="flex items-center gap-3 shrink-0">
@@ -67,30 +67,30 @@ import {StatePanel} from '../../shared/state-panel';
         <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <app-kpi-card
             label="UK Clinical Vacancy Baseline"
-            value="13.5%"
-            context="13.5% of clinical posts across the 12 UK regions are currently vacant."
-            period="2024 Workforce"
+            [value]="(ukVacancyBaseline() | number: '1.1-1') + '%'"
+            [context]="ukVacancyText()"
+            [period]="latestYearLabel() + ' Workforce'"
             source="synthetic"
             formula="sum(vacancy_rate_pct * clinical_posts_fte) / sum(clinical_posts_fte)"
-            inputs="workforce.csv 2024 UK rows"
+            [inputs]="'workforce.csv ' + latestYearLabel() + ' UK rows'"
           />
           <app-kpi-card
             label="Lagged Burnout-Vacancy Correlation"
             [value]="'r = ' + (pearsonR() | number: '1.2-2')"
             context="Prior-year burnout index strongly co-moves with next-year clinical vacancies."
-            period="2018–2024 Panel"
+            [period]="yearsRange() + ' Panel'"
             source="synthetic"
             formula="Pearson_r(burnout_index[t-1], vacancy_rate_pct[t])"
-            inputs="1,272 lagged region-year transitions across 212 regions"
+            [inputs]="(pairCount() | number) + ' lagged region-year transitions across ' + regionCount() + ' regions'"
           />
           <app-kpi-card
             label="High-Risk Regions (Filtered)"
             [value]="highRiskCount() + ' of ' + filteredWorkforce().length"
             context="Regions with Burnout >= 6.8/10, Vacancy >= 14.2%, or projected jump >= 0.5pp."
-            period="2025 Early Warning"
+            period="Next-Year Early Warning"
             source="synthetic"
             formula="High Risk if burnout >= 6.8 or vacancy >= 14.2 or pred_delta >= 0.5"
-            inputs="2024 burnout_index_10 and vacancy_rate_pct"
+            [inputs]="latestYearLabel() + ' burnout_index_10 and vacancy_rate_pct'"
           />
         </section>
 
@@ -100,7 +100,7 @@ import {StatePanel} from '../../shared/state-panel';
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 class="text-base font-semibold text-slate-900">
-                  {{ wf.region_id }} — {{ wf.region_name }}: Burnout vs Vacancy Trajectory (2018–2024)
+                  {{ wf.region_id }} — {{ wf.region_name }}: Burnout vs Vacancy Trajectory ({{ yearsRange() }})
                 </h2>
                 <p class="text-xs text-slate-500">
                   Current burnout {{ wf.burnout_index | number: '1.1-1' }}/10 &middot; Current vacancy {{ wf.vacancy_rate_pct | number: '1.1-1' }}% &middot; Projected next-year vacancy {{ wf.predicted_next_year_vacancy_pct | number: '1.1-1' }}%
@@ -188,7 +188,17 @@ export class WorkforceWarning implements OnDestroy {
   readonly wfChartRef = viewChild<ElementRef<HTMLCanvasElement>>('wfChart');
   private chart: Chart | null = null;
 
-  readonly pearsonR = computed(() => this.data.workforce()?.correlation.pearson_r_lagged_burnout_to_vacancy ?? 0.86);
+  readonly pearsonR = computed(() => this.data.workforce()?.correlation.pearson_r_lagged_burnout_to_vacancy ?? 0);
+  readonly pairCount = computed(() => this.data.workforce()?.correlation.pair_count ?? 0);
+  readonly regionCount = computed(() => this.data.workforce()?.correlation.region_count ?? this.data.overview()?.headline.total_regions ?? 0);
+  readonly yearsRange = computed(() => this.data.workforce()?.correlation.years_range ?? this.data.overview()?.headline.workforce_years_range ?? '');
+  readonly latestYearLabel = computed(() => String(this.data.overview()?.headline.latest_year ?? 'Latest'));
+  readonly ukVacancyBaseline = computed(() => this.data.overview()?.headline.uk_vacancy_rate_pct ?? 0);
+  readonly ukVacancyText = computed(() => {
+    const h = this.data.overview()?.headline;
+    if (!h) return '';
+    return `${h.uk_vacancy_rate_pct.toFixed(1)}% of clinical posts across the ${h.uk_region_count} UK regions are currently vacant.`;
+  });
   readonly caveatText = computed(
     () =>
       this.data.workforce()?.correlation.caveat ??

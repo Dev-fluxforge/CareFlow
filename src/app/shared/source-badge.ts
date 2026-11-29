@@ -1,6 +1,6 @@
 import {ChangeDetectionStrategy, Component, input} from '@angular/core';
 
-export type DataSourceKind = 'synthetic' | 'external' | 'derived';
+export type DataSourceKind = 'synthetic' | 'external' | 'illustrative' | 'derived';
 
 @Component({
   selector: 'app-source-badge',
@@ -10,7 +10,7 @@ export type DataSourceKind = 'synthetic' | 'external' | 'derived';
       @case ('synthetic') {
         <span
           class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 leading-tight"
-          title="Derived from the 10Alytics synthetic 212-region health dataset"
+          title="Computed from the 10Alytics regional health dataset"
         >
           <span class="font-mono text-slate-400 shrink-0">[S]</span>
           <span>Synthetic data (10Alytics)</span>
@@ -19,19 +19,28 @@ export type DataSourceKind = 'synthetic' | 'external' | 'derived';
       @case ('external') {
         <span
           class="inline-flex items-center gap-1.5 text-[11px] font-medium text-teal-800 leading-tight"
-          title="Published public NHSBSA, Greener NHS, York/UCL Pharmacy, or USAID figures"
+          title="Cited directly from published York/UCL School of Pharmacy or Greener NHS figures"
         >
           <span class="font-mono text-teal-600 shrink-0">[E]</span>
           <span>External (real, public)</span>
         </span>
       }
+      @case ('illustrative') {
+        <span
+          class="inline-flex items-center gap-1.5 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-900 leading-tight"
+          title="Illustrative, based on published figures"
+        >
+          <span class="font-mono text-amber-700 shrink-0">[I]</span>
+          <span>Illustrative estimate</span>
+        </span>
+      }
       @case ('derived') {
         <span
           class="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-medium text-slate-600 leading-tight"
-          title="Combined from 10Alytics synthetic regions and external public benchmarks"
+          title="Combined from 10Alytics regional metrics and illustrative medicines estimates"
         >
-          <span class="font-mono text-slate-400 shrink-0">[S+E]</span>
-          <span>Synthetic (10Alytics) &middot; External (real, public)</span>
+          <span class="font-mono text-amber-700 shrink-0">[S+I]</span>
+          <span>Synthetic (10Alytics) &middot; Illustrative estimate</span>
         </span>
       }
     }

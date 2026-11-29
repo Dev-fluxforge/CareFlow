@@ -11,17 +11,17 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import {MatIconModule} from '@angular/material/icon';
 import {Router} from '@angular/router';
 import {Chart} from 'chart.js/auto';
 import {CareflowData} from '../../core/data';
+import {AppIcon} from '../../shared/icon';
 import {KpiCard} from '../../shared/kpi-card';
 import {SourceBadge} from '../../shared/source-badge';
 import {StatePanel} from '../../shared/state-panel';
 
 @Component({
   selector: 'app-overview',
-  imports: [DecimalPipe, MatIconModule, KpiCard, SourceBadge, StatePanel],
+  imports: [DecimalPipe, AppIcon, KpiCard, SourceBadge, StatePanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -31,7 +31,7 @@ import {StatePanel} from '../../shared/state-panel';
             Regional Operations Overview
           </h1>
           <p class="mt-1 text-sm text-slate-600 max-w-3xl">
-            Where beds, staff, and medicines are wasted across 212 regions, where pressure arrives next, and which human-approved interventions deliver the largest patient, financial, and carbon payoff.
+            Where beds, staff, and medicines are wasted across {{ headline()?.total_regions ?? '...' }} regions, where pressure arrives next, and which human-approved interventions deliver the largest patient, financial, and carbon payoff.
           </p>
         </div>
         <div class="flex items-center gap-2 shrink-0">
@@ -51,40 +51,40 @@ import {StatePanel} from '../../shared/state-panel';
         <!-- Headline KPI strip -->
         <section aria-label="Headline system benchmarks" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           <app-kpi-card
-            label="UK Elective Waits vs 2019"
-            [value]="'+' + (h.uk_elective_wait_change_pct | number: '1.1-1') + '%'"
-            [context]="'Worst recovery of ' + h.total_countries + ' countries in 2024 (Rank #' + h.uk_recovery_rank + ' highest wait growth).'"
-            period="2019 vs 2024"
+            [label]="'UK Elective Waits vs ' + h.wait_baseline_year"
+            [value]="(h.uk_elective_wait_change_pct >= 0 ? '+' : '') + (h.uk_elective_wait_change_pct | number: '1.1-1') + '%'"
+            [context]="'Recovery rank #' + h.uk_recovery_rank + ' of ' + h.total_countries + ' countries in ' + h.latest_year + ' (highest backlog growth first).'"
+            [period]="h.wait_baseline_year + ' vs ' + h.latest_year"
             source="synthetic"
-            formula="(UK_Waits_2024 - UK_Waits_2019) / UK_Waits_2019 * 100"
-            inputs="Quarterly elective_wait_list summed across all 12 UK regions"
+            formula="(UK_Waits_Latest - UK_Waits_Base) / UK_Waits_Base * 100"
+            [inputs]="'Quarterly elective_wait_list summed across all ' + h.uk_region_count + ' UK regions'"
           />
           <app-kpi-card
             label="UK Stay vs Best Practice"
-            [value]="(h.uk_avg_alos_days | number: '1.1-1') + 'd vs ' + (h.uk_best_alos_days | number: '1.1-1') + 'd'"
-            [context]="'Cutting stays to ' + h.uk_best_region_id + ' treats ~' + (h.uk_patients_gained_pct_if_best | number: '1.0-0') + '% more patients and avoids ~' + (h.uk_co2e_avoided_kt_if_best | number: '1.0-0') + ' kt CO2e/yr.'"
-            period="2024 UK Inpatient Mean"
+            [value]="(h.uk_avg_alos_days | number: '1.2-2') + 'd vs ' + (h.uk_best_alos_days | number: '1.2-2') + 'd'"
+            [context]="'Cutting stays to ' + h.uk_best_region_id + ' treats ~' + (h.uk_patients_gained_pct_if_best | number: '1.1-1') + '% more patients and avoids ~' + (h.uk_co2e_avoided_kt_if_best | number: '1.1-1') + ' kt CO2e/yr.'"
+            [period]="h.latest_year + ' UK Inpatient Mean'"
             source="synthetic"
             formula="Patients = (BedDaysSaved / BestALOS) * 0.405; CO2e = BedDaysSaved * 21.875 kg / 1e6"
-            inputs="UK 2024 admissions, avg_length_of_stay_days, GBR-R06 benchmark (5.5d)"
+            [inputs]="'UK ' + h.latest_year + ' admissions, avg_length_of_stay_days, ' + h.uk_best_region_id + ' benchmark (' + (h.uk_best_alos_days | number: '1.2-2') + 'd)'"
           />
           <app-kpi-card
             label="30-Day Emergency Readmissions"
             [value]="(h.uk_readmission_30d_pct | number: '1.1-1') + '%'"
             context="Share of UK hospital discharges returning as emergencies within 30 days."
-            period="2024 UK Weighted Mean"
+            [period]="h.latest_year + ' UK Weighted Mean'"
             source="synthetic"
             formula="sum(readmission_30d_pct * inpatient_admissions) / sum(inpatient_admissions)"
-            inputs="2024 quarterly readmission_30d_pct across 12 UK regions"
+            [inputs]="h.latest_year + ' quarterly readmission_30d_pct across ' + h.uk_region_count + ' UK regions'"
           />
           <app-kpi-card
             label="Clinical Post Vacancy Rate"
             [value]="(h.uk_vacancy_rate_pct | number: '1.1-1') + '%'"
-            context="13.5% of UK clinical posts are vacant; rising burnout signals future vacancy pressure."
-            period="2024 Annual Workforce"
+            [context]="h.uk_clinical_vacancy_text"
+            [period]="h.latest_year + ' Annual Workforce'"
             source="synthetic"
             formula="sum(vacancy_rate_pct * clinical_posts_fte) / sum(clinical_posts_fte)"
-            inputs="2024 workforce.csv clinical_posts_fte and vacancy_rate_pct"
+            [inputs]="h.latest_year + ' workforce.csv clinical_posts_fte and vacancy_rate_pct'"
           />
         </section>
 
@@ -123,7 +123,7 @@ import {StatePanel} from '../../shared/state-panel';
                     class="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-teal-900 hover:bg-teal-50 hover:border-teal-300 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <span>Simulate</span>
-                    <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">arrow_forward</mat-icon>
+                    <app-icon name="arrow_forward" iconClass="w-3.5 h-3.5" />
                   </button>
                 </div>
               }
@@ -135,10 +135,10 @@ import {StatePanel} from '../../shared/state-panel';
             <div class="flex items-start justify-between gap-2 mb-3">
               <div>
                 <h2 class="text-base font-semibold text-slate-900">
-                  Elective Wait Growth by Country (2019 to 2024)
+                  Elective Wait Growth by Country ({{ h.wait_baseline_year }} to {{ h.latest_year }})
                 </h2>
                 <p class="text-xs text-slate-500">
-                  Top 14 steepest elective backlog increases across the 32-country dataset.
+                  Top 14 steepest elective backlog increases across the {{ h.total_countries }}-country dataset.
                 </p>
               </div>
               <app-source-badge kind="synthetic" />
@@ -186,7 +186,7 @@ import {StatePanel} from '../../shared/state-panel';
               <app-state-panel
                 mode="empty"
                 title="No regions match your current filter"
-                message="Clear the region search or switch country group back to All 32 Countries."
+                message="Clear the region search or switch country group back to All Countries."
                 actionLabel="Reset filters"
                 (action)="data.resetFilters()"
               />
@@ -354,7 +354,7 @@ export class Overview implements OnDestroy {
           labels: topCountries.map((c) => c.country_name),
           datasets: [
             {
-              label: 'Elective Wait Growth 2019 -> 2024 (%)',
+              label: `Elective Wait Growth ${ov.headline.wait_baseline_year} -> ${ov.headline.latest_year} (%)`,
               data: topCountries.map((c) => c.wait_change_pct),
               backgroundColor: topCountries.map((c) =>
                 c.country_code === 'GBR' ? '#0F766E' : '#94A3B8',
@@ -371,7 +371,7 @@ export class Overview implements OnDestroy {
             legend: {display: false},
             tooltip: {
               callbacks: {
-                label: (ctx) => `+${ctx.parsed.x}% vs 2019 baseline`,
+                label: (ctx) => `+${ctx.parsed.x}% vs ${ov.headline.wait_baseline_year} baseline`,
               },
             },
           },

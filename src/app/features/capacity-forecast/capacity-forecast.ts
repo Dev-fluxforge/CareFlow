@@ -28,7 +28,7 @@ type ForecastMetric = 'icu' | 'ed4hr' | 'wait';
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
-            Next-Quarter Capacity Forecast (2025-Q1)
+            Next-Quarter Capacity Forecast ({{ forecastPeriod() }})
           </h1>
           <p class="mt-1 text-sm text-slate-600 max-w-3xl">
             Explainable damped linear trend and winter seasonal adjustment predicting next quarter's ICU occupancy, emergency 4-hour performance, and elective waits with 95% prediction intervals.
@@ -39,7 +39,7 @@ type ForecastMetric = 'icu' | 'ed4hr' | 'wait';
           <app-calc-popover
             title="Damped Trend + Seasonal Forecast"
             formula="y_hat = a + b*(12*0.85 + 11*0.15) + 0.45*(MeanWinter - MeanSummer); 95% PI = y_hat +/- 1.96 * RMSE * sqrt(1 + 1/12)"
-            inputs="12 trailing quarters (2022-Q1 to 2024-Q4) per region"
+            [inputs]="'12 trailing quarters (' + historyRange() + ') per region'"
           />
         </div>
       </div>
@@ -106,7 +106,7 @@ type ForecastMetric = 'icu' | 'ed4hr' | 'wait';
           <!-- 3 Forecast summary cards -->
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 tabular-nums">
             <div class="rounded-lg border border-slate-200 bg-slate-50/60 p-4">
-              <div class="text-xs text-slate-600">2025-Q1 ICU Occupancy Forecast</div>
+              <div class="text-xs text-slate-600">{{ fc.next_quarter.date_id }} ICU Occupancy Forecast</div>
               <div class="mt-1 text-2xl font-semibold text-slate-900 font-display">
                 {{ fc.next_quarter.icu.point | number: '1.1-1' }}%
               </div>
@@ -115,7 +115,7 @@ type ForecastMetric = 'icu' | 'ed4hr' | 'wait';
               </div>
             </div>
             <div class="rounded-lg border border-slate-200 bg-slate-50/60 p-4">
-              <div class="text-xs text-slate-600">2025-Q1 Emergency 4-Hour Forecast</div>
+              <div class="text-xs text-slate-600">{{ fc.next_quarter.date_id }} Emergency 4-Hour Forecast</div>
               <div class="mt-1 text-2xl font-semibold text-slate-900 font-display">
                 {{ fc.next_quarter.ed4hr.point | number: '1.1-1' }}%
               </div>
@@ -124,7 +124,7 @@ type ForecastMetric = 'icu' | 'ed4hr' | 'wait';
               </div>
             </div>
             <div class="rounded-lg border border-slate-200 bg-slate-50/60 p-4">
-              <div class="text-xs text-slate-600">2025-Q1 Elective Wait List Forecast</div>
+              <div class="text-xs text-slate-600">{{ fc.next_quarter.date_id }} Elective Wait List Forecast</div>
               <div class="mt-1 text-2xl font-semibold text-slate-900 font-display">
                 {{ fc.next_quarter.wait.point | number }}
               </div>
@@ -147,7 +147,7 @@ type ForecastMetric = 'icu' | 'ed4hr' | 'wait';
               Next-Quarter Pressure Watchlist ({{ filteredRegions().length }} regions)
             </h2>
             <p class="text-xs text-slate-500">
-              Regions sorted by projected 2025-Q1 ICU occupancy. Click any row to inspect its trajectory.
+              Regions sorted by projected {{ forecastPeriod() }} ICU occupancy. Click any row to inspect its trajectory.
             </p>
           </div>
 
@@ -215,6 +215,18 @@ export class CapacityForecast implements OnDestroy {
 
   readonly sortedPressureRegions = computed(() => {
     return [...this.filteredRegions()].sort((a, b) => b.forecast_icu_next_q - a.forecast_icu_next_q);
+  });
+
+  readonly forecastPeriod = computed(
+    () => this.activeForecast()?.next_quarter.date_id ?? this.data.overview()?.headline.forecast_period ?? 'Next Quarter',
+  );
+  readonly historyRange = computed(() => {
+    const fc = this.activeForecast();
+    if (fc && fc.history.length > 0) {
+      return `${fc.history[0].date_id} to ${fc.history[fc.history.length - 1].date_id}`;
+    }
+    const h = this.data.overview()?.headline;
+    return h ? `${h.history_start_period} to ${h.history_end_period}` : 'trailing 12 quarters';
   });
 
   readonly activeForecast = computed(() => {

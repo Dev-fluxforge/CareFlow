@@ -1,15 +1,15 @@
 import {DecimalPipe} from '@angular/common';
 import {ChangeDetectionStrategy, Component, inject, signal} from '@angular/core';
-import {MatIconModule} from '@angular/material/icon';
 import {CareflowData} from '../../core/data';
 import {CalcPopover} from '../../shared/calc-popover';
+import {AppIcon} from '../../shared/icon';
 import {KpiCard} from '../../shared/kpi-card';
 import {SourceBadge} from '../../shared/source-badge';
 import {StatePanel} from '../../shared/state-panel';
 
 @Component({
   selector: 'app-medicines-waste',
-  imports: [DecimalPipe, MatIconModule, KpiCard, SourceBadge, CalcPopover, StatePanel],
+  imports: [DecimalPipe, AppIcon, KpiCard, SourceBadge, CalcPopover, StatePanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -19,11 +19,11 @@ import {StatePanel} from '../../shared/state-panel';
             Medicines Waste &amp; Carbon Module
           </h1>
           <p class="mt-1 text-sm text-slate-600 max-w-3xl">
-            Country-level public NHS prescribing waste, over-ordering risks, Greener NHS emissions share, and USAID African supply chain benchmarks.
+            Published England prescribing waste and Greener NHS carbon figures paired with illustrative NHSBSA category, regional population allocation, and USAID African supply-chain estimates.
           </p>
         </div>
         <div class="flex items-center gap-3 shrink-0">
-          <app-source-badge kind="external" />
+          <app-source-badge kind="illustrative" />
           <app-calc-popover
             title="UK Regional Medicines Allocation"
             formula="RegionShare = RegionPop / UKTotalPop; RegionWaste = £300m * RegionShare"
@@ -43,22 +43,22 @@ import {StatePanel} from '../../shared/state-panel';
       } @else if (data.medicines(); as med) {
         <!-- Explicit assumption banner -->
         <div role="note" class="rounded-lg border border-teal-200 bg-teal-50/60 p-4 flex items-start gap-3 text-xs text-slate-700">
-          <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-teal-800 shrink-0 mt-0.5">public</mat-icon>
+          <app-icon name="public" iconClass="w-[18px] h-[18px] text-teal-800 mt-0.5" />
           <div class="space-y-1 leading-relaxed">
             <div class="font-semibold text-slate-900">
-              Country-Level Join Assumption (External Real Public Data)
+              Country-Level Join Assumption &amp; Illustrative Estimates
             </div>
             <p>{{ med.published_figures.allocation_assumption }}</p>
-            <p class="text-slate-500">Sources: {{ med.published_figures.source_citation }}</p>
+            <p class="text-slate-500">Cited published figures: {{ med.published_figures.source_citation }}</p>
           </div>
         </div>
 
-        <!-- Published headline KPIs -->
+        <!-- Published headline KPIs (only cited public figures carry 'external') -->
         <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           <app-kpi-card
             label="Annual Medicines Waste (England)"
-            value="£300m"
-            context="Estimated annual wasted medicines against an ~£8bn total prescribing bill (~3.8%)."
+            [value]="'£' + ((med.published_figures.england_annual_waste_gbp / 1000000) | number: '1.0-0') + 'm'"
+            [context]="'Estimated annual wasted medicines against an ~£' + ((med.published_figures.england_total_bill_gbp / 1000000000) | number: '1.0-0') + 'bn total prescribing bill (~' + (med.published_figures.england_waste_pct | number: '1.1-1') + '%).'"
             period="York / UCL School of Pharmacy"
             source="external"
             formula="£300,000,000 / £8,000,000,000 = 3.75% (~3.8%)"
@@ -66,8 +66,8 @@ import {StatePanel} from '../../shared/state-panel';
           />
           <app-kpi-card
             label="Medicines Share of NHS Emissions"
-            value="25%"
-            context="Roughly 6.25 MtCO2e/yr across manufacturing, cold chain, dispensing, and disposal."
+            [value]="(med.published_figures.england_medicines_emissions_share_pct | number: '1.0-0') + '%'"
+            [context]="'Roughly ' + ((med.published_figures.england_medicines_co2e_tonnes / 1000000) | number: '1.2-2') + ' MtCO2e/yr across manufacturing, cold chain, dispensing, and disposal.'"
             period="Greener NHS"
             source="external"
             formula="MedicinesCO2e / TotalNHSEnglandCO2e = 25%"
@@ -75,7 +75,7 @@ import {StatePanel} from '../../shared/state-panel';
           />
           <app-kpi-card
             label="Inhalers Share of NHS Emissions"
-            value="3%"
+            [value]="(med.published_figures.england_inhalers_emissions_share_pct | number: '1.0-0') + '%'"
             context="Propellant-driven pressurised metered-dose inhalers (pMDIs) drive high carbon intensity."
             period="Greener NHS"
             source="external"
@@ -84,17 +84,17 @@ import {StatePanel} from '../../shared/state-panel';
           />
           <app-kpi-card
             label="10% Waste Cut Opportunity (UK)"
-            value="£30.0m / yr"
-            context="Direct procurement saving from cutting over-ordering and unused repeat fills by 10%."
-            period="Modelled UK Roll-up"
-            source="derived"
-            formula="0.10 * £300,000,000 across 12 UK regions"
-            inputs="England baseline waste * 10% intervention target"
+            [value]="'£' + (((med.published_figures.england_annual_waste_gbp * 0.10) / 1000000) | number: '1.1-1') + 'm / yr'"
+            context="Illustrative, based on published figures: 10% cut across population-weighted UK regions."
+            period="Illustrative Roll-up"
+            source="illustrative"
+            formula="0.10 * £300,000,000 shared across UK regions"
+            inputs="Published England waste baseline * 10% intervention target"
           />
         </section>
 
         <!-- Sub-navigation inside Medicines Module -->
-        <div class="inline-flex rounded-md border border-slate-200 bg-slate-100 p-0.5" role="group" aria-label="Medicines dataset view">
+        <div class="inline-flex flex-wrap rounded-md border border-slate-200 bg-slate-100 p-0.5" role="group" aria-label="Medicines dataset view">
           <button
             type="button"
             (click)="activeView.set('nhsbsa')"
@@ -120,16 +120,16 @@ import {StatePanel} from '../../shared/state-panel';
 
         @if (activeView() === 'nhsbsa') {
           <section class="rounded-lg border border-slate-200 bg-white overflow-hidden">
-            <div class="p-5 border-b border-slate-200 flex items-center justify-between gap-2">
+            <div class="p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 class="text-base font-semibold text-slate-900">
                   NHSBSA English Prescribing &amp; Secondary Care High-Waste Groups
                 </h2>
                 <p class="text-xs text-slate-500">
-                  Pre-aggregated extract highlighting over-ordering flags, annual spend, estimated waste, and carbon impact.
+                  Illustrative, based on published figures: category breakdown highlighting over-ordering flags, annual spend, estimated waste, and carbon impact.
                 </p>
               </div>
-              <app-source-badge kind="external" />
+              <app-source-badge kind="illustrative" />
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse text-xs">
@@ -175,13 +175,13 @@ import {StatePanel} from '../../shared/state-panel';
           </section>
         } @else if (activeView() === 'regional') {
           <section class="rounded-lg border border-slate-200 bg-white overflow-hidden">
-            <div class="p-5 border-b border-slate-200 flex items-center justify-between gap-2">
+            <div class="p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 class="text-base font-semibold text-slate-900">
                   Population-Weighted Allocation Across UK Regions
                 </h2>
                 <p class="text-xs text-slate-500">
-                  Country-level £8.0bn spend and £300m waste distributed proportionally by synthetic UK regional population.
+                  Illustrative, based on published figures: country-level £8.0bn spend and £300m waste distributed proportionally by synthetic UK regional population.
                 </p>
               </div>
               <app-source-badge kind="derived" />
@@ -227,16 +227,16 @@ import {StatePanel} from '../../shared/state-panel';
           </section>
         } @else {
           <section class="rounded-lg border border-slate-200 bg-white overflow-hidden">
-            <div class="p-5 border-b border-slate-200 flex items-center justify-between gap-2">
+            <div class="p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 class="text-base font-semibold text-slate-900">
                   USAID Supply Chain Shipment Pricing Extract (African Health Systems)
                 </h2>
                 <p class="text-xs text-slate-500">
-                  Demonstrates portability of CareFlow's waste and freight-carbon module to LMIC public-sector supply chains.
+                  Illustrative, based on published figures: demonstrates portability of CareFlow's waste and freight-carbon module to LMIC public-sector supply chains.
                 </p>
               </div>
-              <app-source-badge kind="external" />
+              <app-source-badge kind="illustrative" />
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse text-xs">

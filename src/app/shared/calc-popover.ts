@@ -1,9 +1,9 @@
 import {ChangeDetectionStrategy, Component, input, signal} from '@angular/core';
-import {MatIconModule} from '@angular/material/icon';
+import {AppIcon} from './icon';
 
 @Component({
   selector: 'app-calc-popover',
-  imports: [MatIconModule],
+  imports: [AppIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="relative inline-block">
@@ -14,7 +14,7 @@ import {MatIconModule} from '@angular/material/icon';
         [attr.aria-label]="'How is ' + title() + ' calculated?'"
         class="inline-flex items-center gap-1 text-xs font-medium text-teal-800 hover:text-teal-950 underline decoration-teal-700/40 underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 whitespace-nowrap shrink-0 cursor-pointer"
       >
-        <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">help_outline</mat-icon>
+        <app-icon name="help_outline" iconClass="w-[15px] h-[15px]" />
         <span>How is this calculated?</span>
       </button>
 
@@ -32,7 +32,7 @@ import {MatIconModule} from '@angular/material/icon';
               aria-label="Close formula popover"
               class="text-slate-400 hover:text-slate-700 p-0.5 rounded focus-visible:outline-2 focus-visible:outline-teal-700 cursor-pointer"
             >
-              <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">close</mat-icon>
+              <app-icon name="close" iconClass="w-4 h-4" />
             </button>
           </div>
           <p class="font-mono text-[11px] bg-slate-50 border border-slate-200 rounded px-2.5 py-2 text-slate-800 leading-relaxed mb-2">

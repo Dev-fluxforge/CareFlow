@@ -153,7 +153,7 @@ export class CareflowData {
       );
       this.medicines.set(res);
     } catch {
-      this.errorMedicines.set('Could not load external medicines waste figures.');
+      this.errorMedicines.set('Could not load medicines waste figures.');
     } finally {
       this.loadingMedicines.set(false);
     }

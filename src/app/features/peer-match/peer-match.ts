@@ -1,16 +1,16 @@
 import {DecimalPipe} from '@angular/common';
 import {ChangeDetectionStrategy, Component, computed, inject} from '@angular/core';
-import {MatIconModule} from '@angular/material/icon';
 import {Router} from '@angular/router';
 import {CareflowData} from '../../core/data';
 import {AssociationCaveat} from '../../shared/association-caveat';
 import {CalcPopover} from '../../shared/calc-popover';
+import {AppIcon} from '../../shared/icon';
 import {SourceBadge} from '../../shared/source-badge';
 import {StatePanel} from '../../shared/state-panel';
 
 @Component({
   selector: 'app-peer-match',
-  imports: [DecimalPipe, MatIconModule, SourceBadge, CalcPopover, AssociationCaveat, StatePanel],
+  imports: [DecimalPipe, AppIcon, SourceBadge, CalcPopover, AssociationCaveat, StatePanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -54,13 +54,15 @@ import {StatePanel} from '../../shared/state-panel';
         </div>
 
         <div class="flex items-center gap-2">
-          <button
-            type="button"
-            (click)="data.selectedRegionId.set('GBR-R11')"
-            class="rounded-md border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
-          >
-            Load Example: GBR-R11 vs GBR-R06
-          </button>
+          @if (data.overview()?.headline; as h) {
+            <button
+              type="button"
+              (click)="data.selectedRegionId.set(h.uk_worst_region_id)"
+              class="rounded-md border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
+            >
+              Load Example: {{ h.uk_worst_region_id }} vs {{ h.uk_best_region_id }}
+            </button>
+          }
           <button
             type="button"
             (click)="data.selectedRegionId.set('GBR-R09')"
@@ -181,7 +183,7 @@ import {StatePanel} from '../../shared/state-panel';
               (click)="simulatePeerTarget()"
               class="mt-4 w-full inline-flex items-center justify-center gap-2 rounded-md bg-teal-800 px-4 py-2.5 text-xs font-medium text-white hover:bg-teal-900 whitespace-nowrap cursor-pointer"
             >
-              <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">tune</mat-icon>
+              <app-icon name="tune" iconClass="w-4 h-4" />
               <span>Test Peer Target in What-If Copilot</span>
             </button>
           </div>
@@ -221,7 +223,7 @@ import {StatePanel} from '../../shared/state-panel';
               </dl>
             </div>
             <div class="mt-4 pt-3 border-t border-slate-100 text-xs text-slate-500">
-              Global best across 212 regions: <span class="font-mono text-slate-800">{{ m.global_peer.region_id }}</span> ({{ m.global_peer.alos_days | number: '1.2-2' }}d stay).
+              Global best across {{ data.overview()?.headline?.total_regions ?? availableRegions().length }} regions: <span class="font-mono text-slate-800">{{ m.global_peer.region_id }}</span> ({{ m.global_peer.alos_days | number: '1.2-2' }}d stay).
             </div>
           </div>
         </section>

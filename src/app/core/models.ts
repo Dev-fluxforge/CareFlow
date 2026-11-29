@@ -1,19 +1,29 @@
 export interface HeadlineMetrics {
   total_regions: number;
   total_countries: number;
+  uk_region_count: number;
+  earliest_year: number;
+  latest_year: number;
+  wait_baseline_year: number;
   latest_period: string;
   forecast_period: string;
+  history_start_period: string;
+  history_end_period: string;
   uk_elective_wait_change_pct: number;
   uk_recovery_rank: number;
   uk_avg_alos_days: number;
   uk_best_alos_days: number;
   uk_best_region_id: string;
+  uk_worst_region_id: string;
   uk_readmission_30d_pct: number;
   uk_vacancy_rate_pct: number;
+  uk_clinical_vacancy_text: string;
   uk_patients_gained_pct_if_best: number;
   uk_patients_gained_count_if_best: number;
   uk_co2e_avoided_kt_if_best: number;
   uk_bed_days_saved_if_best: number;
+  workforce_pair_count: number;
+  workforce_years_range: string;
 }
 
 export interface DatePeriod {
@@ -174,6 +184,9 @@ export interface WorkforceData {
   correlation: {
     pearson_r_lagged_burnout_to_vacancy: number;
     slope_vacancy_pct_per_burnout_pt: number;
+    pair_count: number;
+    region_count: number;
+    years_range: string;
     caveat: string;
   };
   regions: WorkforceRegion[];

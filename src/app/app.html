@@ -16,7 +16,7 @@
       aria-label="Toggle navigation menu"
       class="inline-flex items-center justify-center w-10 h-10 rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer shrink-0"
     >
-      <mat-icon class="!text-[20px] !w-[20px] !h-[20px]">{{ mobileMenuOpen() ? 'close' : 'menu' }}</mat-icon>
+      <app-icon [name]="mobileMenuOpen() ? 'close' : 'menu'" iconClass="w-5 h-5" />
     </button>
   </header>
 
@@ -50,7 +50,7 @@
               aria-label="Close navigation menu"
               class="inline-flex items-center justify-center w-9 h-9 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
             >
-              <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">close</mat-icon>
+              <app-icon name="close" iconClass="w-[18px] h-[18px]" />
             </button>
           </div>
 
@@ -63,7 +63,7 @@
                 class="flex items-center justify-between gap-2.5 rounded-md px-3 min-h-[44px] text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors whitespace-nowrap"
               >
                 <span class="flex items-center gap-3 min-w-0">
-                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px] shrink-0">{{ item.icon }}</mat-icon>
+                  <app-icon [name]="item.icon" iconClass="w-[18px] h-[18px]" />
                   <span class="truncate">{{ item.label }}</span>
                 </span>
                 @if (item.path === '/audit-log') {
@@ -100,7 +100,7 @@
               class="flex items-center justify-between gap-2.5 rounded-md px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors whitespace-nowrap"
             >
               <span class="flex items-center gap-2.5 min-w-0">
-                <mat-icon class="!text-[17px] !w-[17px] !h-[17px] shrink-0">{{ item.icon }}</mat-icon>
+                <app-icon [name]="item.icon" iconClass="w-[17px] h-[17px]" />
                 <span class="truncate">{{ item.label }}</span>
               </span>
               @if (item.path === '/audit-log') {
@@ -125,6 +125,7 @@
       aria-label="Global region and horizon filters"
       class="md:sticky md:top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 lg:px-6 py-2.5"
     >
+      @let hl = data.overview()?.headline;
       <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:flex-nowrap justify-between gap-2.5 md:gap-3">
         <!-- Filter Controls -->
         <div class="grid grid-cols-2 md:flex md:flex-nowrap md:items-center gap-2.5 md:gap-2.5 lg:gap-3 flex-1 min-w-0">
@@ -134,12 +135,11 @@
               Region
             </label>
             <div class="relative flex items-center">
-              <mat-icon
-                aria-hidden="true"
-                class="!text-[16px] !w-[16px] !h-[16px] text-slate-400 absolute left-2.5 pointer-events-none"
-              >
-                search
-              </mat-icon>
+              <app-icon
+                name="search"
+                iconClass="w-4 h-4 text-slate-400"
+                class="absolute left-2.5 pointer-events-none"
+              />
               <input
                 id="global-region-search"
                 type="search"
@@ -155,7 +155,7 @@
                   aria-label="Clear region search"
                   class="absolute right-1.5 inline-flex items-center justify-center w-7 h-7 rounded text-slate-400 hover:text-slate-700 cursor-pointer"
                 >
-                  <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">close</mat-icon>
+                  <app-icon name="close" iconClass="w-[15px] h-[15px]" />
                 </button>
               }
             </div>
@@ -175,8 +175,12 @@
               (change)="onGroupChange($event)"
               class="w-full md:w-40 lg:w-44 h-10 md:h-9 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-900 focus-visible:outline-2 focus-visible:outline-teal-700 truncate"
             >
-              <option value="ALL">All 32 Countries (212)</option>
-              <option value="GBR">United Kingdom (12)</option>
+              <option value="ALL">
+                {{ hl ? ('All ' + hl.total_countries + ' Countries (' + hl.total_regions + ')') : 'All Countries' }}
+              </option>
+              <option value="GBR">
+                {{ hl ? ('United Kingdom (' + hl.uk_region_count + ')') : 'United Kingdom' }}
+              </option>
               <option value="EU">EU Member States</option>
               <option value="NON_EU">Non-EU Comparators</option>
               <option value="EUR">WHO Europe (EUR)</option>
@@ -200,9 +204,9 @@
               (change)="onDateRangeChange($event)"
               class="w-full md:w-36 lg:w-40 h-10 md:h-9 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-900 focus-visible:outline-2 focus-visible:outline-teal-700 truncate"
             >
-              <option value="2024">2024 Baseline</option>
-              <option value="2022-2024">2022–2024 + Q1 Fcst</option>
-              <option value="2018-2024">2018–2024 Full Panel</option>
+              <option value="2024">{{ hl ? (hl.latest_year + ' Baseline') : 'Latest Year Baseline' }}</option>
+              <option value="2022-2024">{{ hl ? ('12Q + ' + hl.forecast_period + ' Fcst') : 'Recent 12Q + Forecast' }}</option>
+              <option value="2018-2024">{{ hl ? (hl.earliest_year + '–' + hl.latest_year + ' Full Panel') : 'Full Historical Panel' }}</option>
             </select>
           </div>
         </div>
@@ -228,7 +232,7 @@
             routerLink="/what-if"
             class="hidden lg:inline-flex items-center gap-1.5 rounded-md bg-teal-800 px-3.5 h-9 text-xs font-medium text-white hover:bg-teal-900 whitespace-nowrap shrink-0"
           >
-            <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">tune</mat-icon>
+            <app-icon name="tune" iconClass="w-[15px] h-[15px]" />
             <span>Open What-If Copilot</span>
           </a>
         </div>
@@ -244,7 +248,7 @@
     <footer class="border-t border-slate-200 bg-white px-4 sm:px-6 py-4 text-[11px] text-slate-500">
       <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
         <span>CareFlow Regional Health Authority Copilot &middot; 10Alytics Hackathon Build</span>
-        <span>All core metrics from synthetic 212-region dataset; medicines benchmarks from public NHSBSA / Greener NHS / USAID sources.</span>
+        <span>Core metrics computed from 10Alytics dataset; published NHS/Greener NHS figures paired with illustrative medicines extracts.</span>
       </div>
     </footer>
   </div>

@@ -1,3 +1,4 @@
+# Demo-only synthetic generator. Never use for submission.
 import csv
 import math
 import os

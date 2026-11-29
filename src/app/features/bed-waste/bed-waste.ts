@@ -10,7 +10,6 @@ import {
   PLATFORM_ID,
   viewChild,
 } from '@angular/core';
-import {MatIconModule} from '@angular/material/icon';
 import {Router} from '@angular/router';
 import {Chart} from 'chart.js/auto';
 import {CareflowData} from '../../core/data';
@@ -21,7 +20,7 @@ import {StatePanel} from '../../shared/state-panel';
 
 @Component({
   selector: 'app-bed-waste',
-  imports: [DecimalPipe, MatIconModule, SourceBadge, CalcPopover, AssociationCaveat, StatePanel],
+  imports: [DecimalPipe, SourceBadge, CalcPopover, AssociationCaveat, StatePanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -89,9 +88,11 @@ import {StatePanel} from '../../shared/state-panel';
               <h2 class="text-base font-semibold text-slate-900">
                 Ranked Bed-Day Waste Register ({{ filteredWaste().length }} regions)
               </h2>
-              <p class="text-xs text-slate-500">
-                UK reference benchmark: 7.0d national stay vs 5.5d best practice (GBR-R06); 13.0% 30-day readmissions.
-              </p>
+              @if (data.overview()?.headline; as h) {
+                <p class="text-xs text-slate-500">
+                  UK reference benchmark: {{ h.uk_avg_alos_days | number: '1.2-2' }}d weighted mean stay vs {{ h.uk_best_alos_days | number: '1.2-2' }}d best practice ({{ h.uk_best_region_id }}); {{ h.uk_readmission_30d_pct | number: '1.1-1' }}% 30-day readmissions.
+                </p>
+              }
             </div>
           </div>
 

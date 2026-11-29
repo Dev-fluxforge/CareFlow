@@ -10,7 +10,6 @@ import {
   signal,
 } from '@angular/core';
 import {FormControl, FormGroup, ReactiveFormsModule} from '@angular/forms';
-import {MatIconModule} from '@angular/material/icon';
 import {RouterLink} from '@angular/router';
 import {firstValueFrom} from 'rxjs';
 import {AuditLogStore} from '../../core/audit';
@@ -18,6 +17,7 @@ import {CareflowData} from '../../core/data';
 import {calculateWhatIfImpact} from '../../core/impact';
 import {AuditDecision} from '../../core/models';
 import {AssociationCaveat} from '../../shared/association-caveat';
+import {AppIcon} from '../../shared/icon';
 import {KpiCard} from '../../shared/kpi-card';
 import {SourceBadge} from '../../shared/source-badge';
 import {StatePanel} from '../../shared/state-panel';
@@ -33,7 +33,7 @@ interface ExplainResponse {
   imports: [
     DecimalPipe,
     ReactiveFormsModule,
-    MatIconModule,
+    AppIcon,
     RouterLink,
     KpiCard,
     SourceBadge,
@@ -58,7 +58,7 @@ interface ExplainResponse {
             routerLink="/audit-log"
             class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap"
           >
-            <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">fact_check</mat-icon>
+            <app-icon name="fact_check" iconClass="w-[15px] h-[15px]" />
             <span>View Audit Log ({{ audit.entries().length }})</span>
           </a>
         </div>
@@ -253,9 +253,16 @@ interface ExplainResponse {
             <!-- AI Plain-English Briefing Panel -->
             <div class="rounded-lg border border-slate-200 bg-white p-5 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-teal-800">summarize</mat-icon>
+                <div class="flex flex-wrap items-center gap-2">
+                  <app-icon name="summarize" iconClass="w-[18px] h-[18px] text-teal-800" />
                   <h2 class="text-sm font-semibold text-slate-900">Plain-English Decision Brief</h2>
+                  <span
+                    [class]="explanationMode() === 'gemini'
+                      ? 'inline-flex items-center rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800'
+                      : 'inline-flex items-center rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900'"
+                  >
+                    {{ explanationMode() === 'gemini' ? 'AI-generated' : 'Template (AI unavailable)' }}
+                  </span>
                 </div>
                 <button
                   type="button"
@@ -263,7 +270,7 @@ interface ExplainResponse {
                   [disabled]="explaining()"
                   class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap cursor-pointer"
                 >
-                  <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">auto_awesome</mat-icon>
+                  <app-icon name="auto_awesome" iconClass="w-[15px] h-[15px]" />
                   <span>{{ explaining() ? 'Generating...' : 'Refresh AI Explanation' }}</span>
                 </button>
               </div>
@@ -274,7 +281,7 @@ interface ExplainResponse {
 
               <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100">
                 <span>
-                  Mode: {{ explanationMode() === 'gemini' ? 'Gemini Briefing' : 'Deterministic Plain-English Template' }}
+                  Source: {{ explanationMode() === 'gemini' ? 'AI-generated' : 'Template (AI unavailable)' }}
                 </span>
                 <span>Human approval required before any operational change.</span>
               </div>
@@ -299,7 +306,7 @@ interface ExplainResponse {
                     (click)="submitDecision('Approved')"
                     class="inline-flex items-center gap-1.5 rounded-md bg-teal-800 px-3.5 py-2 text-xs font-medium text-white hover:bg-teal-900 whitespace-nowrap cursor-pointer"
                   >
-                    <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">check_circle</mat-icon>
+                    <app-icon name="check_circle" iconClass="w-4 h-4" />
                     <span>Approve</span>
                   </button>
                   <button
@@ -307,7 +314,7 @@ interface ExplainResponse {
                     (click)="submitDecision('Edited & Approved')"
                     class="inline-flex items-center gap-1.5 rounded-md border border-teal-700 bg-white px-3.5 py-2 text-xs font-medium text-teal-900 hover:bg-teal-50 whitespace-nowrap cursor-pointer"
                   >
-                    <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">edit</mat-icon>
+                    <app-icon name="edit" iconClass="w-4 h-4" />
                     <span>Edit &amp; Approve</span>
                   </button>
                   <button
@@ -315,7 +322,7 @@ interface ExplainResponse {
                     (click)="submitDecision('Rejected')"
                     class="inline-flex items-center gap-1.5 rounded-md border border-red-300 bg-white px-3.5 py-2 text-xs font-medium text-red-700 hover:bg-red-50 whitespace-nowrap cursor-pointer"
                   >
-                    <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">cancel</mat-icon>
+                    <app-icon name="cancel" iconClass="w-4 h-4" />
                     <span>Reject</span>
                   </button>
                 </div>
@@ -366,7 +373,7 @@ export class WhatIf {
 
   readonly explaining = signal(false);
   readonly explanationText = signal(
-    'Reducing average length of stay in South East Coast (GBR-R09) from 7.1 days to 6.3 days while cutting medicines waste by 10% frees significant inpatient bed capacity and reduces procurement spend. Click "Refresh AI Explanation" or adjust sliders to update.',
+    'Adjust scenario levers or click "Refresh AI Explanation" to generate an operational briefing for the selected region.',
   );
   readonly explanationMode = signal<'gemini' | 'template-fallback'>('template-fallback');
 
@@ -434,13 +441,14 @@ export class WhatIf {
 
   resetToSeededGbrR09(): void {
     this.data.selectedRegionId.set('GBR-R09');
-    this.initializedForRegion = 'GBR-R09';
+    const reg = this.data.overview()?.regions.find((r) => r.region_id === 'GBR-R09') ?? this.activeRegion();
+    const baselineAlos = reg ? reg.alos_days.toFixed(1) : 'baseline';
+    this.initializedForRegion = reg?.region_id ?? 'GBR-R09';
     this.leverForm.patchValue({
       targetAlosDays: 6.3,
       medicinesWasteCutPct: 10,
       readmissionCutPctPoints: 0,
-      rationale:
-        'Seeded demo scenario: GBR-R09 cuts stays from 7.1d to 6.3d and cuts medicines waste by 10%.',
+      rationale: `Seeded demo scenario: ${this.initializedForRegion} cuts stays from ${baselineAlos}d to 6.3d and cuts medicines waste by 10%.`,
     });
     void this.requestAiBrief();
   }
@@ -487,12 +495,15 @@ export class WhatIf {
     if (!reg || !res) return;
 
     const raw = this.leverForm.getRawValue();
+    const medWastePct = reg.medicines_annual_spend_gbp > 0
+      ? ((reg.medicines_annual_waste_gbp / reg.medicines_annual_spend_gbp) * 100).toFixed(2)
+      : '0.00';
     const entry = this.audit.recordDecision({
       reviewer: raw.reviewer,
       regionId: reg.region_id,
       regionName: reg.region_name,
       decision,
-      beforeSummary: `ALOS ${reg.alos_days.toFixed(2)}d · Readm ${reg.readmission_30d_pct.toFixed(1)}% · Baseline waste 3.75%`,
+      beforeSummary: `ALOS ${reg.alos_days.toFixed(2)}d · Readm ${reg.readmission_30d_pct.toFixed(1)}% · Baseline waste ${medWastePct}%`,
       afterSummary:
         decision === 'Rejected'
           ? 'No change applied (proposal rejected)'

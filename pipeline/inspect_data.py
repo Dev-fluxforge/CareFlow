@@ -1,24 +1,113 @@
 import csv
 import os
-from collections import defaultdict
+import sys
 
 os.makedirs("docs", exist_ok=True)
 
-CSV_FILES = [
-    ("data/raw/health_performance.csv", "Quarterly regional hospital & capacity performance metrics (core dataset)"),
-    ("data/raw/workforce.csv", "Annual regional clinical workforce vacancy and burnout indicators (core dataset)"),
-    ("data/raw/health_system.csv", "Regional health authority topology, population, and bed/hospital counts"),
-    ("data/raw/country.csv", "Country metadata and policy groupings (EU, income group, WHO region)"),
-    ("data/raw/date.csv", "Quarterly calendar and pandemic phase classification"),
-    ("data/external/nhsbsa_prescribing_extract.csv", "External public extract: NHSBSA / Greener NHS prescribing waste & emissions benchmarks (country-level England)"),
-    ("data/external/usaid_supply_chain_extract.csv", "External public extract: USAID Supply Chain Shipment Pricing data (African supply chains)"),
+CORE_CSV_FILES = [
+    (
+        "data/raw/health_performance.csv",
+        "Quarterly regional hospital & capacity performance metrics (core 10Alytics dataset)",
+        {
+            "region_id": ["region_id", "region_code"],
+            "date_id": ["date_id", "period_id", "quarter_id"],
+            "avg_length_of_stay_days": ["avg_length_of_stay_days", "average_length_of_stay_days", "alos_days", "avg_los_days"],
+            "readmission_30d_pct": ["readmission_30d_pct", "readmission_rate_30d_pct", "readmissions_30d_pct"],
+            "icu_occupancy_pct": ["icu_occupancy_pct", "icu_bed_occupancy_pct"],
+            "ed_4hr_performance_pct": ["ed_4hr_performance_pct", "ed_4h_performance_pct", "emergency_4hr_pct"],
+            "elective_wait_list": ["elective_wait_list", "elective_waiting_list", "elective_waits"],
+            "inpatient_admissions": ["inpatient_admissions", "admissions"],
+        },
+    ),
+    (
+        "data/raw/workforce.csv",
+        "Annual regional clinical workforce vacancy and burnout indicators (core 10Alytics dataset)",
+        {
+            "region_id": ["region_id", "region_code"],
+            "year": ["year", "calendar_year"],
+            "clinical_posts_fte": ["clinical_posts_fte", "clinical_fte", "funded_posts_fte"],
+            "vacancy_rate_pct": ["vacancy_rate_pct", "clinical_vacancy_rate_pct"],
+            "burnout_index_10": ["burnout_index_10", "burnout_index", "burnout_score"],
+            "sickness_absence_pct": ["sickness_absence_pct", "sickness_rate_pct"],
+            "weekly_overtime_hours": ["weekly_overtime_hours", "overtime_hours_weekly"],
+        },
+    ),
+    (
+        "data/raw/health_system.csv",
+        "Regional health authority topology, population, and bed/hospital counts (core 10Alytics dataset)",
+        {
+            "region_id": ["region_id", "region_code"],
+            "country_code": ["country_code", "country_iso", "iso3"],
+            "region_name": ["region_name", "name"],
+            "population": ["population", "pop"],
+            "hospitals": ["hospitals", "hospital_count"],
+            "total_beds": ["total_beds", "beds_total", "acute_beds"],
+        },
+    ),
+    (
+        "data/raw/country.csv",
+        "Country metadata and policy groupings (EU, income group, WHO region)",
+        {
+            "country_code": ["country_code", "country_iso", "iso3"],
+            "country_name": ["country_name", "country", "name"],
+            "eu_member": ["eu_member", "is_eu_member", "eu"],
+            "income_group": ["income_group", "world_bank_income_group"],
+            "who_region": ["who_region"],
+        },
+    ),
+    (
+        "data/raw/date.csv",
+        "Quarterly calendar and pandemic phase classification",
+        {
+            "date_id": ["date_id", "period_id", "quarter_id"],
+            "year": ["year", "calendar_year"],
+            "quarter": ["quarter", "qtr"],
+            "period_label": ["period_label", "label"],
+            "pandemic_phase": ["pandemic_phase", "phase"],
+        },
+    ),
 ]
+
+EXTERNAL_CSV_FILES = [
+    (
+        "data/external/nhsbsa_prescribing_extract.csv",
+        "Illustrative extract, based on published NHSBSA / York-UCL / Greener NHS England prescribing figures",
+    ),
+    (
+        "data/external/usaid_supply_chain_extract.csv",
+        "Illustrative extract, based on published USAID Supply Chain Shipment Pricing patterns (African supply chains)",
+    ),
+]
+
+
+def normalize_col(name: str) -> str:
+    return name.strip().lower().replace(" ", "_").replace("-", "_")
+
+
+def resolve_schema(cols, expected_spec):
+    norm_to_actual = {normalize_col(c): c for c in cols}
+    resolved = {}
+    missing = []
+    for canonical, aliases in expected_spec.items():
+        matched = None
+        for alias in aliases:
+            if normalize_col(alias) in norm_to_actual:
+                matched = norm_to_actual[normalize_col(alias)]
+                break
+        if matched:
+            resolved[canonical] = matched
+        else:
+            missing.append((canonical, aliases))
+    return resolved, missing
+
 
 def infer_type(values):
     non_empty = [v for v in values if v != "" and v is not None]
     if not non_empty:
         return "string"
-    if all(v in ("True", "False", "true", "false") for v in non_empty):
+    if all(v.strip() in ("True", "False", "true", "false", "1", "0") for v in non_empty) and any(
+        v.strip().lower() in ("true", "false") for v in non_empty
+    ):
         return "boolean"
     try:
         for v in non_empty:
@@ -33,21 +122,95 @@ def infer_type(values):
     except ValueError:
         return "string"
 
+
 lines = [
     "# CareFlow Data Dictionary",
     "",
-    "Auto-generated by `pipeline/inspect_data.py` from `/data/raw/*.csv` and `/data/external/*.csv`.",
+    "Auto-generated by `pipeline/inspect_data.py` directly from `/data/raw/*.csv` and `/data/external/*.csv`.",
     "",
-    "> **Dataset provenance note**: No pre-bundled CSV files were present in the initial workspace container, so `pipeline/seed_raw_data.py` generated deterministic synthetic CSVs in `/data/raw/` matching the exact 10Alytics schema and verified benchmark targets (212 regions across 32 countries, 28 quarters = 5,936 `health_performance.csv` rows, 7 annual periods = 1,484 `workforce.csv` rows). Replacing `/data/raw/*.csv` with external hackathon files and re-running `python3 pipeline/inspect_data.py && python3 pipeline/build_data.py` updates all downstream outputs automatically.",
+    "Replace the CSVs in `/data/raw/` and re-run `python3 pipeline/inspect_data.py && python3 pipeline/build_data.py` to refresh schemas and downstream JSON assets.",
     "",
 ]
 
-summary_rows = []
+schema_errors = []
 
-for path, desc in CSV_FILES:
+for path, desc, expected_spec in CORE_CSV_FILES:
     if not os.path.exists(path):
+        schema_errors.append(f"Missing required core file: {path}")
         continue
-    with open(path, "r", encoding="utf-8") as f:
+
+    with open(path, "r", encoding="utf-8-sig") as f:
+        reader = csv.DictReader(f)
+        rows = list(reader)
+        cols = reader.fieldnames or []
+
+    resolved, missing = resolve_schema(cols, expected_spec)
+    if missing:
+        missing_str = ", ".join(f"{canon} (tried: {'/'.join(aliases)})" for canon, aliases in missing)
+        schema_errors.append(
+            f"{path}: missing expected column(s) [{missing_str}]. Actual columns present: {cols}"
+        )
+
+    n_rows = len(rows)
+    lines.append(f"## `{path}`")
+    lines.append(f"- **Description**: {desc}")
+    lines.append(f"- **Row count**: {n_rows:,}")
+    lines.append(f"- **Columns ({len(cols)})**:")
+    lines.append("")
+    lines.append("| Column | Inferred Type | Null / Empty | Unique Values | Sample / Range |")
+    lines.append("| :--- | :--- | ---: | ---: | :--- |")
+
+    for col in cols:
+        vals = [r.get(col) for r in rows]
+        nulls = sum(1 for v in vals if v is None or str(v).strip() == "")
+        dtype = infer_type([str(v).strip() for v in vals if v is not None])
+        non_empty = [str(v).strip() for v in vals if v is not None and str(v).strip() != ""]
+        uniq = len(set(non_empty))
+        if dtype in ("integer", "float") and non_empty:
+            nums = [float(v) for v in non_empty]
+            sample = f"{min(nums):g} .. {max(nums):g}"
+        else:
+            sample = ", ".join(sorted(set(non_empty))[:3])
+            if uniq > 3:
+                sample += " ..."
+        lines.append(f"| `{col}` | `{dtype}` | {nulls} | {uniq:,} | {sample} |")
+
+    norm_cols = {normalize_col(c): c for c in cols}
+    keys = []
+    if "region_id" in resolved and "date_id" in resolved:
+        keys.append(f"Composite PK: `({resolved['region_id']}, {resolved['date_id']})`")
+    elif "region_id" in resolved and "year" in resolved:
+        keys.append(f"Composite PK: `({resolved['region_id']}, {resolved['year']})`")
+    elif "region_id" in resolved:
+        cc_col = resolved.get("country_code", "country_code")
+        keys.append(f"PK: `{resolved['region_id']}` (FK `{cc_col}` -> `country.csv`)")
+    elif "country_code" in resolved:
+        keys.append(f"PK: `{resolved['country_code']}`")
+    elif "date_id" in resolved:
+        keys.append(f"PK: `{resolved['date_id']}`")
+    if keys:
+        lines.append("")
+        lines.append(f"- **Keys**: {'; '.join(keys)}")
+
+    date_col = resolved.get("date_id") or norm_cols.get("date_id")
+    year_col = resolved.get("year") or norm_cols.get("year")
+    if date_col and rows:
+        dvals = sorted(set(str(r[date_col]).strip() for r in rows if r.get(date_col)))
+        if dvals:
+            lines.append(f"- **Date range**: `{dvals[0]}` to `{dvals[-1]}` ({len(dvals)} periods)")
+    elif year_col and rows:
+        yvals = sorted(set(int(float(r[year_col])) for r in rows if r.get(year_col)))
+        if yvals:
+            lines.append(f"- **Year range**: `{yvals[0]}` to `{yvals[-1]}` ({len(yvals)} years)")
+
+    lines.append("")
+    print(f"[INSPECT] {path}: {n_rows} rows, {len(cols)} cols -> {cols}")
+
+for path, desc in EXTERNAL_CSV_FILES:
+    if not os.path.exists(path):
+        print(f"[WARN] Optional external file not found: {path}")
+        continue
+    with open(path, "r", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
         rows = list(reader)
         cols = reader.fieldnames or []
@@ -62,11 +225,11 @@ for path, desc in CSV_FILES:
     lines.append("| :--- | :--- | ---: | ---: | :--- |")
 
     for col in cols:
-        vals = [r[col] for r in rows]
-        nulls = sum(1 for v in vals if v is None or v == "")
-        dtype = infer_type(vals)
-        uniq = len(set(v for v in vals if v != ""))
-        non_empty = [v for v in vals if v != ""]
+        vals = [r.get(col) for r in rows]
+        nulls = sum(1 for v in vals if v is None or str(v).strip() == "")
+        dtype = infer_type([str(v).strip() for v in vals if v is not None])
+        non_empty = [str(v).strip() for v in vals if v is not None and str(v).strip() != ""]
+        uniq = len(set(non_empty))
         if dtype in ("integer", "float") and non_empty:
             nums = [float(v) for v in non_empty]
             sample = f"{min(nums):g} .. {max(nums):g}"
@@ -76,29 +239,6 @@ for path, desc in CSV_FILES:
                 sample += " ..."
         lines.append(f"| `{col}` | `{dtype}` | {nulls} | {uniq:,} | {sample} |")
 
-    # Identify keys and date range
-    keys = []
-    if "region_id" in cols and "date_id" in cols:
-        keys.append("Composite PK: `(region_id, date_id)`")
-    elif "region_id" in cols and "year" in cols:
-        keys.append("Composite PK: `(region_id, year)`")
-    elif "region_id" in cols:
-        keys.append("PK: `region_id` (FK `country_code` -> `country.csv`)")
-    elif "country_code" in cols:
-        keys.append("PK: `country_code`")
-    elif "date_id" in cols:
-        keys.append("PK: `date_id`")
-    if keys:
-        lines.append("")
-        lines.append(f"- **Keys**: {'; '.join(keys)}")
-
-    if "date_id" in cols:
-        dvals = sorted(set(r["date_id"] for r in rows))
-        lines.append(f"- **Date range**: `{dvals[0]}` to `{dvals[-1]}` ({len(dvals)} periods)")
-    elif "year" in cols:
-        yvals = sorted(set(int(r["year"]) for r in rows))
-        lines.append(f"- **Year range**: `{yvals[0]}` to `{yvals[-1]}` ({len(yvals)} years)")
-
     lines.append("")
     print(f"[INSPECT] {path}: {n_rows} rows, {len(cols)} cols -> {cols}")
 
@@ -106,3 +246,9 @@ with open("docs/data-dictionary.md", "w", encoding="utf-8") as f:
     f.write("\n".join(lines))
 
 print("Wrote docs/data-dictionary.md")
+
+if schema_errors:
+    print("\n[ERROR] Dataset schema validation failed:", file=sys.stderr)
+    for err in schema_errors:
+        print(f"  - {err}", file=sys.stderr)
+    sys.exit(1)

@@ -1,9 +1,9 @@
 import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
-import {MatIconModule} from '@angular/material/icon';
 import {NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet} from '@angular/router';
 import {filter} from 'rxjs';
 import {AuditLogStore} from './core/audit';
 import {CareflowData, CountryGroupFilter, DateRangeFilter} from './core/data';
+import {AppIcon} from './shared/icon';
 
 interface NavItem {
   path: string;
@@ -14,7 +14,7 @@ interface NavItem {
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatIconModule],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, AppIcon],
   host: {
     '(document:keydown.escape)': 'closeMobileMenu()',
   },
