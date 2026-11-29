@@ -27,7 +27,6 @@ export class App {
   private readonly router = inject(Router);
 
   readonly mobileMenuOpen = signal(false);
-  readonly currentPath = signal('/overview');
 
   readonly navItems: NavItem[] = [
     {path: '/overview', label: 'Overview', icon: 'dashboard'},
@@ -40,11 +39,6 @@ export class App {
     {path: '/audit-log', label: 'Audit Log', icon: 'fact_check'},
   ];
 
-  readonly activeNavLabel = computed(() => {
-    const path = this.currentPath();
-    return this.navItems.find((item) => path.startsWith(item.path))?.label ?? 'Overview';
-  });
-
   readonly hasActiveFilters = computed(
     () =>
       this.data.countryGroup() !== 'ALL' ||
@@ -53,11 +47,9 @@ export class App {
   );
 
   constructor() {
-    this.currentPath.set(this.router.url || '/overview');
     this.router.events
       .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
-      .subscribe((e) => {
-        this.currentPath.set(e.urlAfterRedirects);
+      .subscribe(() => {
         this.mobileMenuOpen.set(false);
       });
   }
